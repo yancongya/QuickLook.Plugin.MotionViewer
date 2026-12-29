@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html data-player="pag">
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="motion-ui.css">
+<style>
+        :root {
+            --bg: #202020;
+            --fg: #cccccc;
+            --fg-alt: #888888;
+            --accent: #e0e0e0;
+            --control-bg: rgba(30,30,30,0.92);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            background: var(--bg); font-family: 'Segoe UI', sans-serif;
+            user-select: none;
+        }
+
+        /* Background layer */
+
+        #pagCanvas { max-width: 100%; max-height: 100%; position: relative; z-index: 1; }
+
+        /* Canvas wrapper for zoom + pan */
+        #canvasWrap {
+            display: flex; align-items: center; justify-content: center;
+            width: 100%; height: 100%;
+            transform-origin: center center;
+        }
+
+        /* Zoom level indicator */
+
+        /* Top-right toolbar */
+
+        /* Color picker popup */
+
+        /* Control bar */
+
+        /* Progress bar */
+
+        #progressMarkers {
+            position: absolute; left: 10px; right: 10px; top: 0; bottom: 0;
+            pointer-events: none; z-index: 1;
+        }
+        .prog-marker {
+            position: absolute; top: 50%; width: 5px; height: 5px;
+            background: #ffca28; transform: translate(-50%, -50%) rotate(45deg);
+            pointer-events: auto; cursor: pointer; opacity: 0.85;
+            box-shadow: 0 0 3px rgba(0,0,0,0.8);
+        }
+        .prog-marker:hover { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(1.3); }
+
+        /* Debug & render options popup */
+
+        #time {
+            color: var(--fg); font-size: 11px;
+            font-family: 'Segoe UI', sans-serif;
+            min-width: 90px; text-align: center;
+            flex-shrink: 0; white-space: nowrap;
+        }
+
+        /* Volume slider */
+
+        /* Toast notification */
+
+        /* Unified Info & Performance overlay (bottom-right, transparent panel, resizable from top-left) */
+        #perfOverlay {
+            position: absolute; bottom: 42px; right: 10px;
+            width: 280px; min-width: 232px; max-width: 420px;
+            min-height: 200px; max-height: calc(100% - 82px);
+            background: rgba(16, 16, 16, 0.16);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 6px; padding: 8px 10px;
+            color: #f4f4f4; font-size: 10px;
+            font-family: 'Segoe UI', sans-serif;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85);
+            z-index: 18; display: none;
+            flex-direction: column; overflow: hidden;
+            transition: background 0.18s ease;
+        }
+
+        #btnCopyPerf {
+            background: transparent; border: none; color: rgba(255,255,255,0.55);
+            cursor: pointer; font-size: 10px; padding: 1px 3px; border-radius: 3px;
+            font-family: 'Segoe MDL2 Assets', 'Segoe Fluent Icons';
+        }
+
+        #perfResizeHandle::before {
+            content: ''; position: absolute; top: 3px; left: 3px;
+            width: 6px; height: 6px;
+            border-top: 2px solid rgba(255,255,255,0.75);
+            border-left: 2px solid rgba(255,255,255,0.75);
+            border-top-left-radius: 1px;
+        }
+
+        .pm-v { font-size: 11px; font-weight: 600; color: #ffffff; font-family: 'Consolas', 'Segoe UI', monospace; white-space: nowrap; }
+
+        .perf-row {
+            display: grid; grid-template-columns: 46px 1fr 1fr 1fr;
+            gap: 2px; line-height: 1.45; flex-shrink: 0;
+            font-family: 'Consolas', 'Segoe UI', monospace;
+            font-size: 9.5px;
+        }
+        .perf-row .p-name { color: #d0d0d0; font-family: 'Segoe UI', sans-serif; }
+
+        /* File structure single panel (independent, sortable, resizable, inline edit) */
+
+        /* Markers category inside File Structure panel */
+        #structMarkers {
+            flex-shrink: 0; max-height: 150px; overflow-y: auto;
+            padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        #structMarkers::-webkit-scrollbar { width: 4px; }
+        #structMarkers::-webkit-scrollbar-track { background: transparent; }
+        #structMarkers::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+        .struct-cat {
+            display: flex; align-items: center; gap: 5px;
+            padding: 3px 6px; margin-bottom: 2px;
+            color: var(--fg-alt); font-size: 10px; font-weight: 600;
+            cursor: pointer; user-select: none; border-radius: 4px;
+        }
+        .struct-cat:hover { color: var(--fg); background: rgba(255,255,255,0.05); }
+        .struct-cat-arrow { width: 10px; font-size: 9px; flex-shrink: 0; text-align: center; }
+        .struct-cat-title { flex: 1; letter-spacing: 0.02em; }
+        .struct-cat-count {
+            padding: 0 5px; border-radius: 8px; background: rgba(255,255,255,0.08);
+            color: var(--fg-alt); font-family: 'Consolas', monospace; font-weight: 500;
+        }
+        .struct-cat.has-markers { color: var(--fg); }
+        .m-row {
+            display: grid; grid-template-columns: 10px 1fr auto; gap: 6px;
+            align-items: center; min-height: 24px; padding: 3px 6px;
+            border-radius: 5px; cursor: pointer; margin-bottom: 1px;
+            transition: background 0.12s;
+        }
+        .m-row:hover { background: rgba(255,255,255,0.07); }
+        .m-row.selected { background: rgba(255,255,255,0.16); color: #fff; }
+        .m-diamond {
+            width: 5px; height: 5px; background: #ffca28;
+            transform: rotate(45deg); justify-self: center; flex-shrink: 0;
+        }
+        .m-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 11px; }
+        .m-time { font-family: 'Consolas', monospace; font-size: 10px; color: var(--fg-alt); white-space: nowrap; }
+        .m-row.selected .m-time { color: var(--fg); }
+        .m-empty { padding: 3px 6px 4px 21px; font-size: 10px; color: var(--fg-alt); }
+        .struct-header {
+            display: grid; grid-template-columns: 1fr 58px 54px 68px;
+            gap: 6px; padding: 6px 12px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            font-size: 10px; color: var(--fg-alt); flex-shrink: 0;
+        }
+
+        .p-row {
+            display: grid; grid-template-columns: 1fr 58px 54px 68px;
+            gap: 6px; align-items: center; min-height: 26px; padding: 3px 6px;
+            border-radius: 5px; cursor: pointer; margin-bottom: 1px;
+            transition: background 0.12s;
+        }
+        .p-row:hover { background: rgba(255,255,255,0.07); }
+        .p-row.selected { background: rgba(255,255,255,0.16); color: #fff; }
+        .p-name {
+            display: flex; align-items: center; gap: 4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+        }
+        .p-guide { color: rgba(255,255,255,0.22); font-size: 10px; flex-shrink: 0; }
+        .p-name-txt { overflow: hidden; text-overflow: ellipsis; }
+        .p-type {
+            font-size: 9px; padding: 2px 5px; border-radius: 4px;
+            background: rgba(255,255,255,0.08); color: #b8c4d0;
+            text-align: center; white-space: nowrap; font-weight: 500;
+        }
+        .p-type.t-pre { background: rgba(118,185,237,0.14); color: #e0e0e0; }
+        .p-type.t-img { background: rgba(78,201,176,0.14); color: #4ec9b0; }
+        .p-type.t-txt { background: rgba(220,170,80,0.16); color: #e5b567; }
+        .p-type.t-shp { background: rgba(160,174,192,0.14); color: #a0aec0; }
+        .p-type.t-sld { background: rgba(180,142,173,0.15); color: #c792ea; }
+        .p-type.t-nul { background: rgba(140,140,140,0.12); color: #999999; }
+        .p-num {
+            text-align: right; font-family: 'Consolas', monospace;
+            font-size: 10px; color: var(--fg-alt); white-space: nowrap;
+        }
+        .p-inline-edit {
+            padding: 6px 8px; margin: 2px 2px 4px 2px;
+            background: rgba(0,0,0,0.25); border-radius: 5px;
+            border-left: 2px solid var(--accent);
+            display: flex; gap: 6px; align-items: center;
+        }
+        .p-inline-edit input[type="text"] {
+            flex: 1; padding: 3px 6px; background: rgba(0,0,0,0.35);
+            border: 1px solid rgba(255,255,255,0.18); border-radius: 4px;
+            color: var(--fg); font-size: 11px; outline: none; min-width: 0;
+        }
+        .p-inline-edit input[type="text"]:focus { border-color: var(--accent); }
+
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="bgLayer" class="default"></div>
+        <div id="canvasWrap">
+            <canvas id="pagCanvas"></canvas>
+        </div>
+        <div id="zoomInfo"></div>
+        <div id="toast"></div>
+
+        <!-- Top-right toolbar -->
+        <div id="topBar"></div>
+        <div id="optsMenu">
+            <div class="opt-row"><label id="lblOptCache">位图缓存</label><input type="checkbox" id="chkCache" class="opt-chk" checked></div>
+            <div class="opt-row"><label id="lblOptVideo">视频图层</label><input type="checkbox" id="chkVideo" class="opt-chk" checked></div>
+            <div class="opt-row"><label id="lblOptCacheScale">缓存倍率</label><div class="opt-pills" id="grpCacheScale"><button class="opt-pill" data-val="0.5">0.5x</button><button class="opt-pill active" data-val="1">1.0x</button></div></div>
+            <div class="opt-row"><label id="lblOptMaxFps">帧率上限</label><div class="opt-pills" id="grpMaxFps"><button class="opt-pill active" data-val="0" id="optUnlim">不限</button><button class="opt-pill" data-val="24">24</button><button class="opt-pill" data-val="30">30</button><button class="opt-pill" data-val="60">60</button></div></div>
+            <div class="opt-row"><label id="lblOptSpeed">播放倍速</label><div class="opt-pills" id="grpSpeed"><button class="opt-pill" data-val="0.5">0.5x</button><button class="opt-pill active" data-val="1">1x</button><button class="opt-pill" data-val="1.5">1.5x</button><button class="opt-pill" data-val="2">2x</button></div></div>
+            <div class="opt-row"><label id="lblOptScaleMode">填充模式</label><div class="opt-pills" id="grpScaleMode"><button class="opt-pill active" data-val="0" id="optSmNone">原始</button><button class="opt-pill" data-val="2" id="optSmFit">适应</button><button class="opt-pill" data-val="3" id="optSmZoom">裁剪</button><button class="opt-pill" data-val="1" id="optSmFill">拉伸</button></div></div>
+            <div class="opt-row"><label id="lblOptStretch">时间伸缩</label><div class="opt-pills" id="grpStretch"><button class="opt-pill" data-val="0" id="optTsNone">不伸缩</button><button class="opt-pill" data-val="1" id="optTsScale">缩放</button><button class="opt-pill active" data-val="2" id="optTsRepeat">循环</button></div></div>
+            <div class="opt-row"><button class="insp-btn" id="btnFreeCache" style="width:100%">释放缓存</button></div>
+        </div>
+        <div id="structPanel">
+            <div id="structResizeL"></div>
+            <div class="struct-top"></div>
+            <div id="structMarkers"></div>
+            <div class="struct-header" id="structHeader">
+                <div class="struct-col" data-sort="name" id="colName">名称</div>
+                <div class="struct-col" data-sort="type" id="colType">类型</div>
+                <div class="struct-col num" data-sort="dur" id="colDur">时长</div>
+                <div class="struct-col num" data-sort="size" id="colSize">尺寸 / 索引</div>
+            </div>
+            <div class="struct-body" id="structBody"></div>
+            <div class="struct-footer" id="structFooter">提示：点击表头可排序，双击可编辑图层可修改</div>
+        </div>
+        <div id="perfOverlay" data-metrics="Fps Render Image Present"></div>
+        <div id="colorPicker">
+            <div class="colorSwatches">
+            </div>
+        </div>
+
+        <div id="controls"></div>
+        <div id="volumeLayer"></div>
+        <div id="status">加载中...</div>
+    </div>
+
+    <script src="motion-layout.js" data-features="markers"></script>
+    <script src="motion-ui.js"></script>
+    <script src="motion-interactions.js"></script>
+<script>
+    (function() {
+        // --- i18n: read from C# Translations.config ---
+        // Default translations (fallback before C# sends config)
+        var _defaultT = {
+            'BTN_PlayPause': {zh:'播放 / 暂停',en:'Play / Pause'},
+            'BTN_Loop': {zh:'循环',en:'Loop'},
+            'BTN_Volume': {zh:'音量',en:'Volume'},
+            'BTN_Meta': {zh:'文件信息与性能监控 (L)',en:'Info & Performance (L)'},
+            'BTN_Save': {zh:'保存为PNG',en:'Save as PNG'},
+            'BTN_Background': {zh:'切换背景',en:'Background'},
+            'BG_Default': {zh:'默认',en:'Default'},
+            'BG_Checker': {zh:'棋盘格',en:'Checkerboard'},
+            'BG_White': {zh:'白色',en:'White'},
+            'BG_Black': {zh:'黑色',en:'Black'},
+            'BG_Custom': {zh:'自定义颜色',en:'Custom color'},
+            'STATUS_Loading': {zh:'加载中...',en:'Loading...'},
+            'STATUS_InitLibpag': {zh:'加载 libpag...',en:'Loading libpag...'},
+            'STATUS_InitPAG': {zh:'初始化...',en:'Initializing...'},
+            'STATUS_Decoding': {zh:'解码中...',en:'Decoding...'},
+            'STATUS_InvalidFile': {zh:'无效的PAG文件',en:'Invalid PAG file'},
+            'STATUS_CreateView': {zh:'创建视图...',en:'Creating view...'},
+            'STATUS_Error': {zh:'错误',en:'Error'},
+            'TOAST_Saved': {zh:'已保存',en:'Saved'},
+            'TOAST_Copied': {zh:'已复制',en:'Copied'},
+            'TOAST_SaveFailed': {zh:'保存失败',en:'Save failed'},
+            'TOAST_CopyFailed': {zh:'复制失败',en:'Copy failed'},
+            'META_Width': {zh:'宽度',en:'Width'},
+            'META_Height': {zh:'高度',en:'Height'},
+            'META_Duration': {zh:'时长',en:'Duration'},
+            'META_FPS': {zh:'帧率',en:'FPS'},
+            'META_Layers': {zh:'图层',en:'Layers'},
+            'META_Images': {zh:'图片',en:'Images'},
+            'META_Texts': {zh:'文本',en:'Texts'},
+            'META_Videos': {zh:'视频',en:'Videos'},
+            'META_TagLevel': {zh:'标签版本',en:'Tag Level'},
+            'META_FileSize': {zh:'文件大小',en:'File Size'},
+            'META_SDKVersion': {zh:'SDK 版本',en:'SDK Version'},
+            'META_TimeStretch': {zh:'时间伸缩',en:'Time Stretch'},
+            'META_Graphics': {zh:'图形内存',en:'Graphics'},
+            'BTN_PrevFrame': {zh:'上一帧',en:'Previous frame'},
+            'BTN_NextFrame': {zh:'下一帧',en:'Next frame'},
+            'BTN_Perf': {zh:'性能监控 (L)',en:'Performance (L)'},
+            'BTN_Struct': {zh:'文件结构 (F)',en:'File Structure (F)'},
+            'TAB_Structure': {zh:'文件结构',en:'File Structure'},
+            'TAB_Inspector': {zh:'图层详情',en:'Layer Inspector'},
+            'INSP_Empty': {zh:'点击文件结构中的图层或直接点击画布元素查看详情',en:'Select a layer in File Structure or click on canvas to inspect'},
+            'INSP_ApplyText': {zh:'应用文本',en:'Apply Text'},
+            'INSP_ReplaceImage': {zh:'替换图片...',en:'Replace Image...'},
+            'TOAST_TextUpdated': {zh:'文本已更新',en:'Text updated'},
+            'TOAST_ImageUpdated': {zh:'图片已替换',en:'Image replaced'},
+            'TAB_Info': {zh:'文件信息',en:'File Info'},
+            'PERF_Title': {zh:'文件信息与性能',en:'Info & Performance'},
+            'PERF_FPS': {zh:'帧率',en:'FPS'},
+            'PERF_Flush': {zh:'渲染',en:'Flush'},
+            'PERF_Render': {zh:'渲染',en:'Render'},
+            'PERF_Image': {zh:'图像',en:'Image'},
+            'PERF_Present': {zh:'上屏',en:'Present'},
+            'PERF_Warn': {zh:'超出帧预算',en:'Over frame budget'},
+            'PERF_Avg': {zh:'平均',en:'AVG'},
+            'PERF_Min': {zh:'最低',en:'MIN'},
+            'PERF_Max': {zh:'最高',en:'MAX'},
+            'TREE_Root': {zh:'根节点',en:'root'},
+            'TREE_File': {zh:'文件',en:'File'},
+            'TREE_Size': {zh:'尺寸',en:'Size'},
+            'TREE_VideosLayers': {zh:'视频 / 图层',en:'Videos / Layers'},
+            'INSP_Name': {zh:'名称',en:'Name'},
+            'INSP_Type': {zh:'类型',en:'Type'},
+            'INSP_StartTime': {zh:'开始时间',en:'Start Time'},
+            'INSP_Duration': {zh:'时长',en:'Duration'},
+            'INSP_Alpha': {zh:'透明度',en:'Alpha'},
+            'INSP_Visible': {zh:'可见性',en:'Visible'},
+            'INSP_EditableIndex': {zh:'可编辑索引',en:'Editable Index'},
+            'INSP_Unnamed': {zh:'未命名图层',en:'Unnamed'},
+            'BOOL_True': {zh:'是',en:'Yes'},
+            'BOOL_False': {zh:'否',en:'No'},
+            'LAYER_Unknown': {zh:'未知',en:'Unknown'},
+            'LAYER_Null': {zh:'空图层',en:'Null'},
+            'LAYER_Solid': {zh:'纯色',en:'Solid'},
+            'LAYER_Text': {zh:'文本',en:'Text'},
+            'LAYER_Shape': {zh:'形状',en:'Shape'},
+            'LAYER_Image': {zh:'图片',en:'Image'},
+            'LAYER_PreCompose': {zh:'预合成',en:'PreCompose'},
+            'LAYER_Camera': {zh:'摄像机',en:'Camera'},
+            'STRETCH_None': {zh:'不伸缩',en:'None'},
+            'STRETCH_Scale': {zh:'缩放',en:'Scale'},
+            'STRETCH_Repeat': {zh:'循环',en:'Repeat'},
+            'STRETCH_RepeatLastFrame': {zh:'定格末帧',en:'RepeatLastFrame'},
+            'COL_Name': {zh:'名称',en:'Name'},
+            'COL_Type': {zh:'类型',en:'Type'},
+            'COL_Duration': {zh:'时长',en:'Duration'},
+            'COL_SizeOrIdx': {zh:'尺寸 / 索引',en:'Size / Idx'},
+            'STRUCT_Hint': {zh:'提示：点击表头可排序，双击可编辑图层可修改',en:'Tip: Click headers to sort, double-click editable layer'},
+            'STRUCT_Search': {zh:'搜索图层 / 标记...',en:'Filter layers / markers...'},
+            'TREE_Markers': {zh:'标记',en:'Markers'},
+            'STRUCT_NoMarkers': {zh:'无标记',en:'No markers'},
+            'STRUCT_NoMarkerMatch': {zh:'无匹配标记',en:'No matching markers'},
+            'BTN_CopyMeta': {zh:'复制摘要',en:'Copy summary'},
+            'BTN_Opts': {zh:'渲染与调试选项',en:'Render & Debug Options'},
+            'OPT_Cache': {zh:'位图缓存',en:'Bitmap Cache'},
+            'OPT_Video': {zh:'视频图层',en:'Video Layers'},
+            'OPT_CacheScale': {zh:'缓存倍率',en:'Cache Scale'},
+            'OPT_MaxFPS': {zh:'帧率上限',en:'Max FPS'},
+            'OPT_Unlimited': {zh:'不限',en:'Auto'},
+            'OPT_ScaleMode': {zh:'填充模式',en:'Scale Mode'},
+            'OPT_TimeStretch': {zh:'时间伸缩',en:'Time Stretch'},
+            'OPT_Speed': {zh:'播放倍速',en:'Speed'},
+            'OPT_FreeCache': {zh:'释放缓存',en:'Free Cache'},
+            'TOAST_CacheFreed': {zh:'缓存已释放',en:'Cache freed'},
+            'SCALE_None': {zh:'原始',en:'None'},
+            'SCALE_Fit': {zh:'适应',en:'Fit'},
+            'SCALE_Zoom': {zh:'裁剪',en:'Zoom'},
+            'SCALE_Fill': {zh:'拉伸',en:'Fill'}
+        };
+        var lang = (navigator.language || 'zh').startsWith('zh') ? 'zh' : 'en';
+        var _t = _defaultT;
+        function T(key) { var v = _t[key]; return v ? (v[lang] || v.zh || '') : key; }
+
+        var statusEl = document.getElementById('status');
+        var canvas = document.getElementById('pagCanvas');
+        var bgLayer = document.getElementById('bgLayer');
+        var controls = document.getElementById('controls');
+        var topBar = document.getElementById('topBar');
+        var btnPlay = document.getElementById('btnPlayPause');
+        var btnLoop = document.getElementById('btnLoop');
+        var btnMute = document.getElementById('btnMute');
+        var btnBg = document.getElementById('btnBg');
+        var btnOpts = document.getElementById('btnOpts');
+        var optsMenu = document.getElementById('optsMenu');
+        var progressMarkers = document.getElementById('progressMarkers');
+        var btnMeta = document.getElementById('btnMeta');
+        var btnSave = document.getElementById('btnSave');
+        var btnStruct = document.getElementById('btnStruct');
+        var structPanel = document.getElementById('structPanel');
+        var perfOverlay = document.getElementById('perfOverlay');
+        var perfChart = document.getElementById('perfChart');
+        var perfFrameLabel = document.getElementById('perfFrameLabel');
+        var perfTitle = document.getElementById('perfTitle');
+        var perfDot = document.getElementById('perfDot');
+        var btnCopyPerf = document.getElementById('btnCopyPerf');
+        var pFpsLabel = document.getElementById('pFpsLabel');
+        var pRenderLabel = document.getElementById('pRenderLabel');
+        var pImageLabel = document.getElementById('pImageLabel');
+        var pPresentLabel = document.getElementById('pPresentLabel');
+        var structBody = document.getElementById('structBody');
+        var structMarkers = document.getElementById('structMarkers');
+        var structTitle = document.getElementById('structTitle');
+        var structSearch = document.getElementById('structSearch');
+        var structResizeL = document.getElementById('structResizeL');
+        var structFooter = document.getElementById('structFooter');
+        var colName = document.getElementById('colName');
+        var colType = document.getElementById('colType');
+        var colDur = document.getElementById('colDur');
+        var colSize = document.getElementById('colSize');
+        var perfMetaGrid = document.getElementById('perfMetaGrid');
+        var colorPicker = document.getElementById('colorPicker');
+        var customColor = document.getElementById('customColor');
+        var volumeLayer = document.getElementById('volumeLayer');
+        var volumeSlider = document.getElementById('volumeSlider');
+        var progressFill = document.getElementById('progressFill');
+        var timeEl = document.getElementById('time');
+        var toastEl = document.getElementById('toast');
+        var btnPrevFrame = document.getElementById('btnPrevFrame');
+        var btnNextFrame = document.getElementById('btnNextFrame');
+
+        var pag = null, pagFile = null, pagView = null;
+        var isPlaying = false, isLooping = true, isDragging = false;
+        var duration = 0, origDuration = 0, pagWidth = 0, pagHeight = 0, totalFrames = 0;
+        var fileSize = 0;
+
+        // Apply i18n to UI elements
+        window.applyI18n = function() {
+            lang = window.__lang || lang;
+            _t = Object.assign({}, _defaultT, window.__translations || {});
+            btnPlay.title = T('BTN_PlayPause');
+            btnLoop.title = T('BTN_Loop');
+            btnMute.title = T('BTN_Volume');
+            btnMeta.title = T('BTN_Meta');
+            btnSave.title = T('BTN_Save');
+            btnBg.title = T('BTN_Background');
+            if (btnPrevFrame) btnPrevFrame.title = T('BTN_PrevFrame');
+            if (btnNextFrame) btnNextFrame.title = T('BTN_NextFrame');
+            if (btnStruct) btnStruct.title = T('BTN_Struct');
+            if (structTitle) structTitle.textContent = T('TAB_Structure');
+            if (structSearch) structSearch.placeholder = T('STRUCT_Search');
+            if (structFooter && !selectedLayer) structFooter.textContent = T('STRUCT_Hint');
+            if (perfTitle) perfTitle.textContent = T('PERF_Title');
+            if (btnCopyPerf) btnCopyPerf.title = T('BTN_CopyMeta');
+            if (btnOpts) btnOpts.title = T('BTN_Opts');
+            var elMap = {
+                lblOptCache: 'OPT_Cache', lblOptVideo: 'OPT_Video', lblOptCacheScale: 'OPT_CacheScale',
+                lblOptMaxFps: 'OPT_MaxFPS', optUnlim: 'OPT_Unlimited', lblOptScaleMode: 'OPT_ScaleMode',
+                lblOptStretch: 'OPT_TimeStretch', lblOptSpeed: 'OPT_Speed', btnFreeCache: 'OPT_FreeCache',
+                optSmNone: 'SCALE_None', optSmFit: 'SCALE_Fit', optSmZoom: 'SCALE_Zoom', optSmFill: 'SCALE_Fill',
+                optTsNone: 'STRETCH_None', optTsScale: 'STRETCH_Scale', optTsRepeat: 'STRETCH_Repeat'
+            };
+            for (var eid in elMap) { var e = document.getElementById(eid); if (e) e.textContent = T(elMap[eid]); }
+            if (pFpsLabel) pFpsLabel.textContent = T('PERF_FPS');
+            if (pRenderLabel) pRenderLabel.textContent = T('PERF_Render');
+            if (pImageLabel) pImageLabel.textContent = T('PERF_Image');
+            if (pPresentLabel) pPresentLabel.textContent = T('PERF_Present');
+            if (pagMeta) {
+                updateMetaPanel();
+                refreshStructureTree();
+                renderInspector(selectedLayer);
+            }
+            document.querySelector('.swatch[data-bg="default"]').title = T('BG_Default');
+            document.querySelector('.swatch[data-bg="checker"]').title = T('BG_Checker');
+            document.querySelector('.swatch[data-bg="white"]').title = T('BG_White');
+            document.querySelector('.swatch[data-bg="black"]').title = T('BG_Black');
+            customColor.title = T('BG_Custom');
+            statusEl.textContent = T('STATUS_Loading');
+        };
+        applyI18n();
+        var volume = 1.0;
+        var isMuted = false;
+        var pagMeta = null;
+
+
+        // --- Performance monitoring & per-frame profiler (aligned with official PAGViewer) ---
+        var currentFps = 0;
+        var perfVisible = false;
+        // Per-frame metrics in microseconds, indexed by frame number (same model as official PAGRunTimeDataModel).
+        var perfFrameMetrics = [];
+        var perfCurrentFrame = -1;
+        var perfLastMetrics = { r: 0, i: 0, p: 0 };
+        var perfFpsSamples = [];
+        var PERF_FPS_SAMPLES = 64;
+        var PERF_BENCH_US = 30000;        // official: max(templateAvgRenderingTime, 30000 us)
+        var PERF_FIRST_BENCH_US = 60000;  // official: max(templateFirstFrameRenderingTime, 60000 us)
+        var PERF_RENDER_COLOR = '#0096D8';
+        var PERF_IMAGE_COLOR = '#74AD59';
+        var PERF_PRESENT_COLOR = '#DDB259';
+        var PERF_WARN_COLOR = '#E00F42';
+        var perfDrag = { active: false, startX: 0, startY: 0, origLeft: 0, origTop: 0 };
+        var perfResize = { mode: '', startX: 0, startY: 0, origW: 0, origH: 0, rightX: 0, bottomY: 0 };
+        var perfResizeHandle = document.getElementById('perfResizeHandle');
+        var SAFE_TOP = 36, SAFE_BOTTOM = 42, SAFE_SIDE = 8, MIN_PERF_W = 232, MIN_PERF_H = 200;
+
+        function setPerfVisible(show) {
+            perfVisible = show;
+            perfOverlay.classList.toggle('show', perfVisible);
+            if (perfVisible) { clampPerfOverlay(); drawPerfChart(); }
+        }
+
+        var clampPerfOverlay = MotionUI.bindPerfPanel(perfDrag, perfResize, () => perfVisible, drawPerfChart);
+
+        var perfHoverCol = -1;
+
+        if (btnCopyPerf) {
+            btnCopyPerf.addEventListener('mousedown', function(e) { e.stopPropagation(); });
+            btnCopyPerf.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (!pagMeta) return;
+                var dur = (duration / 1000000).toFixed(2) + 's';
+                var fsz = pagMeta.fileSize > 0 ? (pagMeta.fileSize >= 1048576 ? (pagMeta.fileSize / 1048576).toFixed(2) + 'MB' : (pagMeta.fileSize / 1024).toFixed(0) + 'KB') : '-';
+                var avgFps = document.getElementById('pFpsAvg').textContent;
+                var rAvg = document.getElementById('pRenderAvg').textContent;
+                var iAvg = document.getElementById('pImageAvg').textContent;
+                var pAvg = document.getElementById('pPresentAvg').textContent;
+                var txt = pagWidth + 'x' + pagHeight + ' | ' + (pagMeta.fps || 30) + ' FPS | ' + dur + ' | ' + fsz + ' | ' + avgFps + ' FPS | R/I/P ' + rAvg + ' / ' + iAvg + ' / ' + pAvg;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(txt).then(function() { showToast(T('TOAST_Copied')); });
+                }
+            });
+        }
+        if (perfChart) {
+            perfChart.addEventListener('mousemove', function(e) {
+                if (perfFrameMetrics.length === 0 || !totalFrames) return;
+                var rect = perfChart.getBoundingClientRect();
+                var size = getPerfChartSize();
+                var col = Math.floor((e.clientX - rect.left) / (rect.width / size));
+                var data = buildPerfColumns(size);
+                if (col >= 0 && col < size && data.counts[col] > 0) {
+                    perfHoverCol = col;
+                    var item = data.cols[col];
+                    var total = Math.round(item.r + item.i + item.p);
+                    perfFrameLabel.textContent = 'R ' + Math.round(item.r) + ' · I ' + Math.round(item.i) + ' · P ' + Math.round(item.p) + ' μs' + (total > (col === 0 ? PERF_FIRST_BENCH_US : PERF_BENCH_US) ? ' ⚠' : '');
+                    perfFrameLabel.title = T('PERF_Warn');
+                    drawPerfChart();
+                } else if (perfHoverCol !== -1) {
+                    perfHoverCol = -1;
+                    drawPerfChart();
+                }
+            });
+            perfChart.addEventListener('mouseleave', function() {
+                perfHoverCol = -1;
+                perfFrameLabel.title = '';
+                updatePerfFrameLabel();
+                drawPerfChart();
+            });
+        }
+
+        function resetPerfState() {
+            perfFrameMetrics = [];
+            perfCurrentFrame = -1;
+            perfLastMetrics = { r: 0, i: 0, p: 0 };
+            perfFpsSamples = [];
+            perfHoverCol = -1;
+        }
+
+        function getPerfChartSize() {
+            var cw = perfChart ? (perfChart.clientWidth || 250) : 250;
+            return Math.max(60, Math.floor((cw + 1) / 4));
+        }
+
+        // Aggregate per-frame metrics into chart columns (mirrors official updateChartData / refreshChartDataModel).
+        function buildPerfColumns(size) {
+            var sumsR = new Array(size), sumsI = new Array(size), sumsP = new Array(size), counts = new Array(size);
+            for (var c = 0; c < size; c++) { sumsR[c] = 0; sumsI[c] = 0; sumsP[c] = 0; counts[c] = 0; }
+            var cols = new Array(size);
+            var maxTime = 0;
+            if (!totalFrames || perfFrameMetrics.length === 0) return { cols: cols, counts: counts, maxTime: 0 };
+            var ratio = size / totalFrames;
+            var limit = Math.min(perfFrameMetrics.length, totalFrames);
+            for (var f = 0; f < limit; f++) {
+                var m = perfFrameMetrics[f] || { r: 0, i: 0, p: 0 };
+                var c0 = Math.floor(f * ratio);
+                var c1 = Math.max(c0 + 1, Math.floor((f + 1) * ratio));
+                for (var c = c0; c < c1 && c < size; c++) {
+                    if (c < 0) continue;
+                    sumsR[c] += m.r; sumsI[c] += m.i; sumsP[c] += m.p; counts[c]++;
+                }
+            }
+            for (var k = 0; k < size; k++) {
+                if (counts[k] > 0) {
+                    var item = { r: sumsR[k] / counts[k], i: sumsI[k] / counts[k], p: sumsP[k] / counts[k] };
+                    cols[k] = item;
+                    var sum = item.r + item.i + item.p;
+                    if (sum > maxTime) maxTime = sum;
+                }
+            }
+            return { cols: cols, counts: counts, maxTime: maxTime };
+        }
+
+        function drawPerfChart() {
+            if (!perfChart) return;
+            var cw = perfChart.clientWidth || 250;
+            var ch = perfChart.clientHeight || 48;
+            if (perfChart.width !== cw) perfChart.width = cw;
+            if (perfChart.height !== ch) perfChart.height = ch;
+            var ctx = perfChart.getContext('2d');
+            var w = perfChart.width, h = perfChart.height;
+            ctx.clearRect(0, 0, w, h);
+
+            var size = getPerfChartSize();
+            var data = buildPerfColumns(size);
+            if (!data.maxTime) return;
+
+            var ratio = totalFrames ? size / totalFrames : 0;
+            var currentCol = perfCurrentFrame >= 0 ? Math.min(size - 1, Math.floor(perfCurrentFrame * ratio)) : -1;
+            var barStep = w / size;
+            var rectW = Math.max(1, Math.min(3, Math.floor(barStep - 0.01)));
+            var space = Math.max(0, barStep - rectW);
+            var getH = function(v) {
+                if (v <= 0) return 1;
+                return (v / data.maxTime) * h * 0.85 + 1;
+            };
+            for (var c = 0; c < size; c++) {
+                if (!data.counts[c]) continue;
+                var item = data.cols[c];
+                var total = item.r + item.i + item.p;
+                var isFirst = c === 0;
+                var warn = total > (isFirst ? PERF_FIRST_BENCH_US : PERF_BENCH_US);
+                var alpha = (currentCol < 0 || c <= currentCol) ? 1 : 0.43;
+                var colorP = warn ? PERF_WARN_COLOR : PERF_PRESENT_COLOR;
+                var colorI = warn ? PERF_WARN_COLOR : PERF_IMAGE_COLOR;
+                var colorR = warn ? PERF_WARN_COLOR : PERF_RENDER_COLOR;
+                if (perfHoverCol === c) { colorP = '#ffffff'; colorI = '#ffffff'; colorR = '#ffffff'; }
+                ctx.globalAlpha = alpha;
+                var x = c * barStep + space / 2;
+                var posY = 0;
+                var segs = [
+                    { h: getH(item.p), color: colorP },
+                    { h: getH(item.i), color: colorI },
+                    { h: getH(item.r), color: colorR }
+                ];
+                for (var s = 0; s < segs.length; s++) {
+                    var sh = segs[s].h;
+                    var y = h - posY - sh;
+                    if (y < 0) { sh += y; y = 0; }
+                    if (sh > 0) {
+                        ctx.fillStyle = segs[s].color;
+                        ctx.fillRect(x, y, Math.max(1, rectW), sh);
+                    }
+                    posY += segs[s].h;
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function updatePerfFrameLabel() {
+            if (!perfFrameLabel || !totalFrames) return;
+            var progress = pagView && typeof pagView.getProgress === 'function' ? pagView.getProgress() : 0;
+            var cf = Math.floor(progress * totalFrames);
+            if (cf < 0) cf = 0;
+            if (cf >= totalFrames) cf = totalFrames - 1;
+            perfFrameLabel.textContent = cf + ' / ' + totalFrames;
+        }
+
+        // Reads per-stage timings from the libpag Web player (same C++ getters as official PAGViewer,
+        // in microseconds). Falls back to debugData.flushTime (ms -> us) when unavailable.
+        function readPlayerMetrics(debug) {
+            var r = null, i = null, p = null;
+            var player = pagView && pagView.player;
+            if (player) {
+                try { if (typeof player.renderingTime === 'function') r = Number(player.renderingTime()) || 0; } catch (e) {}
+                try { if (typeof player.imageDecodingTime === 'function') i = Number(player.imageDecodingTime()) || 0; } catch (e) {}
+                try { if (typeof player.presentingTime === 'function') p = Number(player.presentingTime()) || 0; } catch (e) {}
+            }
+            if (r === null) r = Math.round(((debug && debug.flushTime) || 0) * 1000);
+            if (i === null) i = 0;
+            if (p === null) p = 0;
+            return { r: Math.max(0, r), i: Math.max(0, i), p: Math.max(0, p) };
+        }
+
+        function recordPerfFrame(frameIdx, metrics) {
+            if (!totalFrames || frameIdx < 0 || frameIdx >= totalFrames) return;
+            if (perfCurrentFrame === frameIdx) return; // official updateData skips duplicate frame
+            perfCurrentFrame = frameIdx;
+            while (perfFrameMetrics.length <= frameIdx) perfFrameMetrics.push({ r: 0, i: 0, p: 0 });
+            perfFrameMetrics[frameIdx] = { r: metrics.r, i: metrics.i, p: metrics.p };
+        }
+
+        function updatePerfDisplay() {
+            var latest = perfLastMetrics;
+            var bench = perfCurrentFrame <= 0 ? PERF_FIRST_BENCH_US : PERF_BENCH_US;
+            var lateWarn = (latest.r + latest.i + latest.p) > bench;
+            progressFill.style.background = lateWarn ? PERF_WARN_COLOR : '#66bb6a';
+            if (perfDot) {
+                var dotColor = lateWarn ? PERF_WARN_COLOR : '#66bb6a';
+                perfDot.style.background = dotColor;
+                perfDot.style.boxShadow = '0 0 4px ' + dotColor;
+            }
+            if (!perfVisible) return;
+
+            var n = perfFrameMetrics.length;
+            var rCur = 0, iCur = 0, pCur = 0, rAvg = 0, iAvg = 0, pAvg = 0, rMax = 0, iMax = 0, pMax = 0;
+            for (var k = 0; k < n; k++) {
+                var s = perfFrameMetrics[k];
+                if (!s) continue;
+                rCur = s.r; iCur = s.i; pCur = s.p;
+                if (s.r > rMax) rMax = s.r;
+                if (s.i > iMax) iMax = s.i;
+                if (s.p > pMax) pMax = s.p;
+                rAvg += s.r; iAvg += s.i; pAvg += s.p;
+            }
+            if (n > 0) { rAvg = Math.round(rAvg / n); iAvg = Math.round(iAvg / n); pAvg = Math.round(pAvg / n); }
+            document.getElementById('pRenderCur').textContent = Math.round(rCur) + ' μs';
+            document.getElementById('pRenderAvg').textContent = T('PERF_Avg') + ' ' + Math.round(rAvg);
+            document.getElementById('pRenderMax').textContent = T('PERF_Max') + ' ' + Math.round(rMax);
+            document.getElementById('pImageCur').textContent = Math.round(iCur) + ' μs';
+            document.getElementById('pImageAvg').textContent = T('PERF_Avg') + ' ' + Math.round(iAvg);
+            document.getElementById('pImageMax').textContent = T('PERF_Max') + ' ' + Math.round(iMax);
+            document.getElementById('pPresentCur').textContent = Math.round(pCur) + ' μs';
+            document.getElementById('pPresentAvg').textContent = T('PERF_Avg') + ' ' + Math.round(pAvg);
+            document.getElementById('pPresentMax').textContent = T('PERF_Max') + ' ' + Math.round(pMax);
+
+            var fpsCurEl = document.getElementById('pFpsCur');
+            var fpsColor = currentFps >= 50 ? '#66bb6a' : (currentFps >= 30 ? '#ffca28' : '#ef5350');
+            fpsCurEl.textContent = currentFps; fpsCurEl.style.color = fpsColor;
+            var sumFps = 0, minFps = 999, fn = perfFpsSamples.length;
+            for (var fi = 0; fi < fn; fi++) { var fs = perfFpsSamples[fi]; sumFps += fs; if (fs < minFps) minFps = fs; }
+            document.getElementById('pFpsAvg').textContent = T('PERF_Avg') + ' ' + (fn ? Math.round(sumFps / fn) : 0);
+            document.getElementById('pFpsMin').textContent = T('PERF_Min') + ' ' + (fn ? minFps : 0);
+            if (perfHoverCol < 0) updatePerfFrameLabel();
+            drawPerfChart();
+        }
+
+        // --- Toast ---
+        function showToast(message) { MotionUI.toast(message); }
+
+        // --- Unified Info & Performance Monitor Panel ---
+        function getStretchModeText(mode) {
+            var keys = ['STRETCH_None', 'STRETCH_Scale', 'STRETCH_Repeat', 'STRETCH_RepeatLastFrame'];
+            return mode != null && keys[mode] ? T(keys[mode]) : (mode != null ? String(mode) : '-');
+        }
+
+        function formatGraphicsMemory(bytes) {
+            var v = Number(bytes);
+            if (!isFinite(v) || v <= 0) return '-';
+            if (v >= 1048576) return (v / 1048576).toFixed(2) + 'MB';
+            if (v >= 1024) return (v / 1024).toFixed(0) + 'KB';
+            return v + 'B';
+        }
+
+        function updateMetaPanel() {
+            if (!pagMeta || !perfMetaGrid) return;
+            var fps = pagMeta.fps || 30;
+            var dur = (duration / 1000000).toFixed(2);
+            var fileSizeStr = '-';
+            if (pagMeta.fileSize > 0) {
+                var mb = pagMeta.fileSize / (1024 * 1024);
+                fileSizeStr = mb >= 1 ? mb.toFixed(2) + 'MB' : (pagMeta.fileSize / 1024).toFixed(0) + 'KB';
+            }
+            var stretchStr = getStretchModeText(pagMeta.timeStretchMode);
+            var sdkVer = (pagMeta.tagLevel != null ? pagMeta.tagLevel : '-') + '/' + (pagMeta.maxTagLevel != null ? pagMeta.maxTagLevel : '-');
+            var gfxStr = formatGraphicsMemory(pagMeta.graphicsMemory);
+            perfMetaGrid.innerHTML =
+                '<div class="pm-cell"><span class="pm-k">' + T('META_Duration') + '</span><span class="pm-v">' + dur + 's</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_FPS') + '</span><span class="pm-v">' + fps + '</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_Width') + '</span><span class="pm-v">' + pagWidth + '</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_Height') + '</span><span class="pm-v">' + pagHeight + '</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_Graphics') + '</span><span class="pm-v">' + gfxStr + '</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_Videos') + '</span><span class="pm-v">' + (pagMeta.numVideos != null ? pagMeta.numVideos : '-') + '</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_Layers') + '</span><span class="pm-v">' + (pagMeta.numLayers != null ? pagMeta.numLayers : '-') + '</span></div>' +
+                '<div class="pm-cell"><span class="pm-k">' + T('META_TagLevel') + '</span><span class="pm-v">' + sdkVer + '</span></div>' +
+                '<div class="pm-sub">' +
+                    '<span>' + T('META_FileSize') + ': ' + fileSizeStr + '</span>' +
+                    '<span>' + T('META_Images') + ': ' + (pagMeta.numImages != null ? pagMeta.numImages : '-') + '</span>' +
+                    '<span>' + T('META_Texts') + ': ' + (pagMeta.numTexts != null ? pagMeta.numTexts : '-') + '</span>' +
+                    '<span>' + stretchStr + '</span>' +
+                '</div>';
+        }
+
+        var metaPinned = false;
+        var panels = MotionUI.bindPanels({
+            pinned: () => metaPinned, pin: open => { metaPinned = open; },
+            structureOpen: () => structVisible, toggleStruct, render: updateMetaPanel, visible: setPerfVisible
+        });
+        function closeTopPopups(keep) { panels.close(keep); }
+        function toggleMetaPanel(force) { panels.toggle(force); }
+
+        // --- Capture current frame with native WebGL alpha channel ---
+        function captureCanvas() {
+            if (!pagView || !pagFile) return null;
+            if (typeof pagView.flush === 'function') pagView.flush();
+
+            var tmp = document.createElement('canvas');
+            tmp.width = canvas.width;
+            tmp.height = canvas.height;
+            var ctx = tmp.getContext('2d');
+            ctx.drawImage(canvas, 0, 0);
+            return tmp;
+        }
+
+        function captureAsBase64() {
+            var tmp = captureCanvas();
+            if (!tmp) return null;
+            var dataUrl = tmp.toDataURL('image/png');
+            return dataUrl.split(',')[1]; // Remove data:image/png;base64, prefix
+        }
+
+        // --- Save image (save next to PAG file) ---
+        btnSave.addEventListener('click', function() {
+            var base64 = captureAsBase64();
+            if (!base64) { showToast(T('TOAST_SaveFailed')); return; }
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({type: 'saveImage', data: base64});
+                showToast(T('TOAST_Saved'));
+            }
+        });
+
+        // --- Copy to clipboard (Ctrl+C) ---
+        function copyCurrentFrame() {
+                var base64 = captureAsBase64();
+                if (!base64) return;
+                if (window.chrome && window.chrome.webview) {
+                    window.chrome.webview.postMessage({type: 'copyImage', data: base64});
+                    showToast(T('TOAST_Copied'));
+                }
+        }
+
+        // --- Background switcher ---
+        MotionUI.bindStoredPalette('pag', () => closeTopPopups('bg'));
+        document.addEventListener('click', function(e) {
+            if (optsMenu && !optsMenu.contains(e.target) && !btnOpts.contains(e.target))
+                optsMenu.classList.remove('show');
+        });
+
+        // --- Auto-hide ---
+        var showControls = MotionUI.bindControls(() => isDragging || perfDrag.active || perfResize.mode || structResize.active || metaPinned || structVisible);
+
+        // --- Time ---
+        function fmt(us) { return MotionUI.formatTime(us / 1000000); }
+
+        function log(msg) {
+            console.log('[PAG] ' + msg);
+            if (window.chrome && window.chrome.webview)
+                window.chrome.webview.postMessage({type:'log', message:msg});
+        }
+
+        // --- Volume ---
+        function updateVolumeIcon() { MotionUI.volumeIcon(volume, isMuted); }
+
+        function applyVolume() {
+            var v = isMuted ? 0 : volume;
+            volumeSlider.value = Math.round(v * 100);
+            if (pagView && typeof pagView.setVolume === 'function') pagView.setVolume(v);
+            updateVolumeIcon();
+        }
+
+
+        MotionUI.bindAudio({
+            read: () => ({volume, muted:isMuted}),
+            write: (v,m) => { volume=v; isMuted=m; applyVolume(); },
+            zoom: MotionUI.bindViewport({surface: canvas, target: document.getElementById("canvasWrap"), inspect: inspectCanvasPoint}),
+            show: () => showControls(), muteAtZero: false
+        });
+
+        // --- Window drag (click on background area) ---
+        bgLayer.addEventListener('mousedown', function(e) {
+            if (e.button === 0) {
+                e.preventDefault();
+                if (window.chrome && window.chrome.webview)
+                    window.chrome.webview.postMessage({type: 'startDrag'});
+            }
+        });
+
+        // --- Load PAG ---
+        async function loadFile(base64, libpagSrc, wasmSrc) {
+            try {
+                statusEl.textContent = T('STATUS_InitLibpag');
+                if (!pag) {
+                    var s = document.createElement('script');
+                    s.src = libpagSrc;
+                    document.head.appendChild(s);
+                    await new Promise(function(ok, fail) { s.onload=ok; s.onerror=function(){fail(new Error('load libpag.js failed'))}; });
+                    statusEl.textContent = T('STATUS_InitPAG');
+                    pag = await window.libpag.PAGInit({locateFile:function(){return wasmSrc}});
+                    log('PAG initialized');
+                }
+                if (pagView) { try{pagView.destroy();}catch(e){} pagView=null; }
+                if (pagFile) { try{pagFile.destroy();}catch(e){} pagFile=null; }
+
+                statusEl.textContent = T('STATUS_Decoding');
+                var raw = atob(base64);
+                var buf = new Uint8Array(raw.length);
+                for (var i=0;i<raw.length;i++) buf[i]=raw.charCodeAt(i);
+                var ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset+buf.byteLength);
+                pagFile = await pag.PAGFile.load(ab);
+                if (!pagFile) { statusEl.textContent=T('STATUS_InvalidFile'); return; }
+
+                origDuration = pagFile.duration();
+                duration = origDuration;
+                pagWidth = pagFile.width();
+                pagHeight = pagFile.height();
+                canvas.width = pagWidth; canvas.height = pagHeight;
+
+                // Collect metadata
+                var fileProps = Object.getOwnPropertyNames(Object.getPrototypeOf(pagFile)).filter(function(k) { return typeof pagFile[k] === 'function'; });
+                log('PAGFile methods: ' + fileProps.join(', '));
+
+                pagMeta = {
+                    fps: typeof pagFile.frameRate === 'function' ? pagFile.frameRate() : 30,
+                    numLayers: typeof pagFile.numChildren === 'function' ? pagFile.numChildren() : null,
+                    numImages: typeof pagFile.numImages === 'function' ? pagFile.numImages() : null,
+                    numTexts: typeof pagFile.numTexts === 'function' ? pagFile.numTexts() : null,
+                    numVideos: typeof pagFile.numVideos === 'function' ? pagFile.numVideos() : null,
+                    tagLevel: typeof pagFile.tagLevel === 'function' ? pagFile.tagLevel() : null,
+                    timeStretchMode: typeof pagFile.timeStretchMode === 'function' ? pagFile.timeStretchMode() : null,
+                    maxTagLevel: (typeof pag.PAGFile !== 'undefined' && typeof pag.PAGFile.maxSupportedTagLevel === 'function') ? pag.PAGFile.maxSupportedTagLevel() : null,
+                    fileSize: fileSize
+                };
+                totalFrames = Math.round(duration / 1000000 * pagMeta.fps);
+                log('Meta: ' + JSON.stringify(pagMeta));
+                resetPerfState();
+                selectedLayer = null;
+                selectedMarker = null;
+                renderPagMarkers();
+                refreshStructureTree();
+
+                // Force preserveDrawingBuffer and alpha for frame capture
+                var origGetContext = canvas.getContext.bind(canvas);
+                canvas.getContext = function(type, attrs) {
+                    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+                        attrs = Object.assign({}, attrs || {}, {
+                            preserveDrawingBuffer: true,
+                            premultipliedAlpha: false,
+                            alpha: true
+                        });
+                    }
+                    return origGetContext(type, attrs);
+                };
+
+                pagView = await pag.PAGView.init(pagFile, canvas, {useScale:false});
+                if (!pagView) { statusEl.textContent=T('STATUS_CreateView'); return; }
+                pagView.setRepeatCount(0);
+                applyVolume();
+                syncPagOptsUI();
+
+                // Graphics memory (official File Info "Graphics" row) from the libpag Web player.
+                try {
+                    var playerObj = pagView.player;
+                    if (playerObj && typeof playerObj.graphicsMemory === 'function') {
+                        pagMeta.graphicsMemory = playerObj.graphicsMemory();
+                        updateMetaPanel();
+                    }
+                } catch (e) {}
+
+                pagView.addListener('onAnimationUpdate', function() {
+                    if (!isDragging && pagView) updateProgress(pagView.getProgress());
+                    // Per-frame profiling: same three stage timings as official PAGViewer (microseconds)
+                    if (pagView) {
+                        var debug = (typeof pagView.getDebugData === 'function') ? pagView.getDebugData() : null;
+                        if (debug) {
+                            currentFps = Math.round(debug.FPS || 0);
+                            perfFpsSamples.push(currentFps);
+                            if (perfFpsSamples.length > PERF_FPS_SAMPLES) perfFpsSamples.shift();
+                        }
+                        var metrics = readPlayerMetrics(debug);
+                        perfLastMetrics = metrics;
+                        var progressNow = (typeof pagView.getProgress === 'function') ? pagView.getProgress() : 0;
+                        var frameIdx = Math.floor(progressNow * totalFrames);
+                        if (frameIdx < 0) frameIdx = 0;
+                        if (frameIdx >= totalFrames) frameIdx = totalFrames - 1;
+                        recordPerfFrame(frameIdx, metrics);
+                        updatePerfDisplay();
+                    }
+                });
+                pagView.addListener('onAnimationEnd', function() {
+                    if (!isLooping) { isPlaying=false; updatePlayBtn(); }
+                });
+
+                await pagView.play();
+                isPlaying = true; updatePlayBtn();
+                statusEl.style.display = 'none';
+                log('Playing');
+
+                if (window.chrome && window.chrome.webview)
+                    window.chrome.webview.postMessage({type:'loaded', width:pagWidth, height:pagHeight});
+            } catch(err) {
+                statusEl.textContent = T('STATUS_Error') + ': ' + err.message;
+                log('Error: ' + err.message);
+                if (window.chrome && window.chrome.webview)
+                    window.chrome.webview.postMessage({type:'error', message:err.message});
+            }
+        }
+
+        function getCurFrame(p) {
+            if (pagFile && typeof pagFile.currentFrame === 'function') {
+                try { return pagFile.currentFrame(); } catch (e) {}
+            }
+            return Math.round(p * totalFrames);
+        }
+
+        function updateProgress(p) {
+            MotionUI.setProgress(p);
+            var currentFrame = getCurFrame(p);
+            timeEl.textContent = fmt(duration * p) + ' / ' + fmt(duration) + '  ' + currentFrame + '/' + totalFrames;
+        }
+
+        function updatePlayBtn() {
+            MotionUI.setPlaying(isPlaying);
+        }
+
+        MotionUI.bindTimeline({
+            drag: active => { isDragging = active; },
+            seek: p => { updateProgress(p); if (pagView) pagView.setProgress(p); }
+        });
+
+        // --- Buttons ---
+        btnPlay.addEventListener('click', function() {
+            if (!pagView) return;
+            if (isPlaying) { pagView.pause(); isPlaying=false; } else { pagView.play(); isPlaying=true; }
+            updatePlayBtn();
+        });
+
+        btnLoop.addEventListener('click', function() {
+            isLooping = !isLooping;
+            MotionUI.setLoop(isLooping);
+            if (pagView) pagView.setRepeatCount(isLooping ? 0 : 1);
+        });
+
+        // --- Frame stepping ---
+        function stepFrame(delta) {
+            if (!pagView || !pagFile || totalFrames <= 0) return;
+            if (isPlaying) { pagView.pause(); isPlaying = false; updatePlayBtn(); }
+            var currentFrame = Math.round(pagView.getProgress() * totalFrames);
+            var nextFrame = Math.max(0, Math.min(totalFrames - 1, currentFrame + delta));
+            var newProgress = nextFrame / totalFrames;
+            pagView.setProgress(newProgress);
+            if (typeof pagView.flush === 'function') pagView.flush();
+            updateProgress(newProgress);
+        }
+
+    MotionUI.bindFrames(stepFrame);
+
+        // --- File Structure (Single Panel, Sortable, Double-Click Inline Edit) ---
+        var structVisible = false;
+        var selectedLayer = null;
+        var layerNodeMap = [];
+        var structSort = { key: null, dir: 0 };
+        var structFilter = '';
+        var expandedEditId = null;
+        var pagMarkers = [];
+        var selectedMarker = null;
+        var markersCollapsed = false;
+
+        function toggleStruct(forceOpen) {
+            structVisible = typeof forceOpen === 'boolean' ? forceOpen : !structVisible;
+            if (structVisible) closeTopPopups('struct');
+            if (btnStruct) btnStruct.classList.toggle('pinned', structVisible);
+            if (structPanel) structPanel.classList.toggle('show', structVisible);
+        }
+        var structResize = { active:false };
+        MotionUI.bindStructure({toggle:toggleStruct, resize:structResize,
+            filter: value => { structFilter = value; refreshStructureTree(); }
+        });
+
+        function getLayerRawType(layer) {
+            return layer && typeof layer.layerType === 'function' ? layer.layerType() : 0;
+        }
+
+        function getLayerTypeName(layer) {
+            if (!layer || typeof layer.layerType !== 'function') return T('LAYER_Unknown');
+            var t = layer.layerType();
+            var keys = ['LAYER_Unknown', 'LAYER_Null', 'LAYER_Solid', 'LAYER_Text', 'LAYER_Shape', 'LAYER_Image', 'LAYER_PreCompose', 'LAYER_Camera'];
+            return keys[t] ? T(keys[t]) : (T('LAYER_Unknown') + '#' + t);
+        }
+
+        function safeVal(obj, fn) {
+            try { return obj && typeof obj[fn] === 'function' ? obj[fn]() : null; }
+            catch (e) { return null; }
+        }
+
+        function escapeHtml(value) { return MotionUI.escapeHtml(value); }
+
+        function updateHeaderSortUI() {
+            var cols = [
+                { el: colName, k: 'name', label: T('COL_Name') },
+                { el: colType, k: 'type', label: T('COL_Type') },
+                { el: colDur, k: 'dur', label: T('COL_Duration') },
+                { el: colSize, k: 'size', label: T('COL_SizeOrIdx') }
+            ];
+            cols.forEach(function(c) {
+                if (!c.el) return;
+                var isSorted = structSort.key === c.k && structSort.dir !== 0;
+                c.el.classList.toggle('sorted', isSorted);
+                c.el.textContent = c.label + (isSorted ? (structSort.dir > 0 ? ' ▲' : ' ▼') : '');
+            });
+        }
+
+        document.querySelectorAll('.struct-col[data-sort]').forEach(function(col) {
+            col.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var k = col.dataset.sort;
+                if (structSort.key !== k) { structSort.key = k; structSort.dir = 1; }
+                else if (structSort.dir === 1) structSort.dir = -1;
+                else { structSort.key = null; structSort.dir = 0; }
+                refreshStructureTree();
+            });
+        });
+
+        function collectLayers(comp, depth, out) {
+            var n = safeVal(comp, 'numChildren') || 0;
+            for (var i = 0; i < n; i++) {
+                var layer = comp.getLayerAt(i);
+                if (!layer) continue;
+                var rawType = getLayerRawType(layer);
+                var name = safeVal(layer, 'layerName') || T('INSP_Unnamed');
+                var dur = safeVal(layer, 'duration') || 0;
+                var st = safeVal(layer, 'startTime') || 0;
+                var editableIdx = safeVal(layer, 'editableIndex');
+                var b = safeVal(layer, 'getBounds');
+                var bw = b ? Math.round((b.right || 0) - (b.left || 0)) : 0;
+                var bh = b ? Math.round((b.bottom || 0) - (b.top || 0)) : 0;
+                out.push({
+                    id: out.length,
+                    layer: layer,
+                    depth: depth,
+                    name: name,
+                    rawType: rawType,
+                    typeName: getLayerTypeName(layer),
+                    dur: dur,
+                    st: st,
+                    editableIdx: editableIdx,
+                    w: bw,
+                    h: bh,
+                    area: bw * bh
+                });
+                if (typeof layer.numChildren === 'function') collectLayers(layer, depth + 1, out);
+            }
+        }
+
+        function getLayerTypeClass(rawType) {
+            var map = { 1: 't-nul', 2: 't-sld', 3: 't-txt', 4: 't-shp', 5: 't-img', 6: 't-pre' };
+            return map[rawType] || '';
+        }
+
+        function showLayerFooter(item) {
+            if (!structFooter || !item) return;
+            var alpha = safeVal(item.layer, 'alpha');
+            var visible = safeVal(item.layer, 'visible');
+            var tags = [];
+            tags.push('<span class="sf-tag">' + escapeHtml(item.name) + '</span>');
+            tags.push('<span class="sf-tag">' + escapeHtml(item.typeName) + '</span>');
+            tags.push('<span class="sf-tag">' + (item.st / 1000000).toFixed(2) + 's~' + ((item.st + item.dur) / 1000000).toFixed(2) + 's</span>');
+            if (item.w > 0 && item.h > 0) tags.push('<span class="sf-tag">' + item.w + '×' + item.h + '</span>');
+            if (alpha != null) tags.push('<span class="sf-tag">α ' + alpha.toFixed(2) + '</span>');
+            if (visible != null) tags.push('<span class="sf-tag">' + escapeHtml(T('INSP_Visible')) + ': ' + escapeHtml(visible ? T('BOOL_True') : T('BOOL_False')) + '</span>');
+            if (item.editableIdx != null && item.editableIdx >= 0) tags.push('<span class="sf-tag">#' + item.editableIdx + '</span>');
+            structFooter.innerHTML = tags.join('');
+        }
+
+        function showMarkerFooter(item) {
+            if (!structFooter || !item) return;
+            var tags = [];
+            tags.push('<span class="sf-tag">' + escapeHtml(T('TREE_Markers')) + '</span>');
+            tags.push('<span class="sf-tag">' + escapeHtml(item.comment) + '</span>');
+            tags.push('<span class="sf-tag">' + (item.startUs / 1000000).toFixed(2) + 's</span>');
+            structFooter.innerHTML = tags.join('');
+        }
+
+        function seekToMarker(item) {
+            if (!item || !pagView || duration <= 0) return;
+            selectedLayer = null;
+            selectedMarker = item;
+            var p = Math.max(0, Math.min(1, item.startUs / duration));
+            pagView.setProgress(p);
+            if (typeof pagView.flush === 'function') pagView.flush();
+            updateProgress(p);
+            showMarkerFooter(item);
+            if (structVisible) refreshStructureTree();
+        }
+
+        function refreshMarkerCategory() {
+            if (!structMarkers || !pagFile) return;
+            var markers = pagMarkers.slice();
+            if (structFilter) {
+                markers = markers.filter(function(m) {
+                    return m.comment.toLowerCase().indexOf(structFilter) >= 0 ||
+                        T('TREE_Markers').toLowerCase().indexOf(structFilter) >= 0;
+                });
+            }
+            var html = '<div class="struct-cat' + (pagMarkers.length ? ' has-markers' : '') + '" id="structCatMarkers">'
+                + '<span class="struct-cat-arrow">' + (markersCollapsed ? '&#x25B8;' : '&#x25BE;') + '</span>'
+                + '<span class="struct-cat-title">' + escapeHtml(T('TREE_Markers')) + '</span>'
+                + '<span class="struct-cat-count">' + pagMarkers.length + '</span>'
+                + '</div>';
+            if (!markersCollapsed) {
+                if (!markers.length) {
+                    html += '<div class="m-empty">' + escapeHtml(T(pagMarkers.length ? 'STRUCT_NoMarkerMatch' : 'STRUCT_NoMarkers')) + '</div>';
+                } else {
+                    for (var i = 0; i < markers.length; i++) {
+                        var m = markers[i];
+                        var isSel = selectedMarker === m;
+                        html += '<div class="m-row' + (isSel ? ' selected' : '') + '" data-marker-idx="' + pagMarkers.indexOf(m) + '" title="' + escapeHtml(m.comment + ' (' + (m.startUs / 1000000).toFixed(2) + 's)') + '">'
+                            + '<span class="m-diamond"></span>'
+                            + '<span class="m-name">' + escapeHtml(m.comment) + '</span>'
+                            + '<span class="m-time">' + (m.startUs / 1000000).toFixed(2) + 's</span>'
+                            + '</div>';
+                    }
+                }
+            }
+            structMarkers.innerHTML = html;
+            var cat = document.getElementById('structCatMarkers');
+            if (cat) {
+                cat.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    markersCollapsed = !markersCollapsed;
+                    refreshMarkerCategory();
+                });
+            }
+            structMarkers.querySelectorAll('.m-row').forEach(function(el) {
+                el.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var idx = parseInt(el.dataset.markerIdx, 10);
+                    if (idx >= 0 && pagMarkers[idx]) seekToMarker(pagMarkers[idx]);
+                });
+            });
+        }
+
+        function refreshStructureTree() {
+            updateHeaderSortUI();
+            if (!structBody || !pagFile) return;
+            refreshMarkerCategory();
+            layerNodeMap = [];
+            collectLayers(pagFile, 0, layerNodeMap);
+
+            var rows = layerNodeMap.slice();
+            if (structFilter) {
+                rows = rows.filter(function(r) {
+                    return r.name.toLowerCase().indexOf(structFilter) >= 0 || r.typeName.toLowerCase().indexOf(structFilter) >= 0;
+                });
+            }
+            var isSorted = (structSort.key && structSort.dir !== 0) || !!structFilter;
+            if (structSort.key && structSort.dir !== 0) {
+                var k = structSort.key, d = structSort.dir;
+                rows.sort(function(a, b) {
+                    if (k === 'name') return a.name.localeCompare(b.name) * d;
+                    if (k === 'type') return a.typeName.localeCompare(b.typeName) * d;
+                    if (k === 'dur') return (a.dur - b.dur) * d;
+                    if (k === 'size') return (a.area - b.area) * d;
+                    return 0;
+                });
+            }
+
+            var html = '';
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i];
+                var indent = isSorted ? 0 : (r.depth * 12);
+                var guide = (!isSorted && r.depth > 0) ? '<span class="p-guide">&#x2514;</span>' : '';
+                var durStr = (r.dur / 1000000).toFixed(2) + 's';
+                var sizeOrIdx = (r.w > 0 && r.h > 0) ? (r.w + '×' + r.h) : '-';
+                if (r.editableIdx != null && r.editableIdx >= 0) sizeOrIdx = '#' + r.editableIdx + (r.w > 0 ? ' ' + r.w + '×' + r.h : '');
+                var isSel = selectedLayer === r.layer;
+                html += '<div class="p-row' + (isSel ? ' selected' : '') + '" data-row-id="' + r.id + '">'
+                    + '<div class="p-name" style="padding-left:' + indent + 'px" title="' + escapeHtml(r.name) + '">' + guide + '<span class="p-name-txt">' + escapeHtml(r.name) + '</span></div>'
+                    + '<div class="p-type ' + getLayerTypeClass(r.rawType) + '">' + escapeHtml(r.typeName) + '</div>'
+                    + '<div class="p-num">' + durStr + '</div>'
+                    + '<div class="p-num">' + escapeHtml(sizeOrIdx) + '</div>'
+                    + '</div>';
+                if (expandedEditId === r.id && r.editableIdx != null && r.editableIdx >= 0) {
+                    if (r.rawType === 3) {
+                        var td = null;
+                        try { td = pagFile.getTextData(r.editableIdx); } catch (e) {}
+                        var curText = td && td.text ? td.text : '';
+                        html += '<div class="p-inline-edit"><input type="text" id="inspTextInput" value="' + escapeHtml(curText) + '">'
+                            + '<button class="insp-btn" id="btnApplyText">' + T('INSP_ApplyText') + '</button></div>';
+                    } else if (r.rawType === 5) {
+                        html += '<div class="p-inline-edit"><input type="file" id="inspImgInput" accept="image/*" style="display:none">'
+                            + '<button class="insp-btn" id="btnReplaceImg">' + T('INSP_ReplaceImage') + '</button></div>';
+                    }
+                }
+            }
+            structBody.innerHTML = html;
+
+            structBody.querySelectorAll('.p-row').forEach(function(el) {
+                var rid = parseInt(el.dataset.rowId, 10);
+                var item = layerNodeMap[rid];
+                el.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    selectedLayer = item ? item.layer : null;
+                    selectedMarker = null;
+                    showLayerFooter(item);
+                    refreshStructureTree();
+                });
+                el.addEventListener('dblclick', function(e) {
+                    e.stopPropagation();
+                    if (!item || item.editableIdx == null || item.editableIdx < 0) return;
+                    selectedLayer = item.layer;
+                    expandedEditId = expandedEditId === rid ? null : rid;
+                    showLayerFooter(item);
+                    refreshStructureTree();
+                });
+            });
+
+            var curEditItem = expandedEditId != null ? layerNodeMap[expandedEditId] : null;
+            var btnApplyText = document.getElementById('btnApplyText');
+            if (btnApplyText && curEditItem) {
+                btnApplyText.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var val = document.getElementById('inspTextInput').value;
+                    try {
+                        var td = pagFile.getTextData(curEditItem.editableIdx);
+                        td.text = val;
+                        pagFile.replaceText(curEditItem.editableIdx, td);
+                        if (typeof pagView.flush === 'function') pagView.flush();
+                        showToast(T('TOAST_TextUpdated'));
+                    } catch (err) { log('replaceText failed: ' + err.message); }
+                });
+            }
+
+            var btnReplaceImg = document.getElementById('btnReplaceImg');
+            var inspImgInput = document.getElementById('inspImgInput');
+            if (btnReplaceImg && inspImgInput && curEditItem) {
+                btnReplaceImg.addEventListener('click', function(e) { e.stopPropagation(); inspImgInput.click(); });
+                inspImgInput.addEventListener('change', function() {
+                    var file = inspImgInput.files && inspImgInput.files[0];
+                    if (!file) return;
+                    var img = new Image();
+                    img.onload = async function() {
+                        try {
+                            var pagImg = await pag.PAGImage.fromSource(img);
+                            pagFile.replaceImage(curEditItem.editableIdx, pagImg);
+                            if (typeof pagView.flush === 'function') pagView.flush();
+                            showToast(T('TOAST_ImageUpdated'));
+                        } catch (err) { log('replaceImage failed: ' + err.message); }
+                    };
+                    img.src = URL.createObjectURL(file);
+                });
+            }
+        }
+
+        function inspectCanvasPoint(e) {
+            if (!pagView || typeof pagView.getLayersUnderPoint !== 'function') return;
+            var rect = canvas.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            var x = (e.clientX - rect.left) * (canvas.width / rect.width);
+            var y = (e.clientY - rect.top) * (canvas.height / rect.height);
+            try {
+                var layers = pagView.getLayersUnderPoint(x, y);
+                if (layers && layers.length > 0) {
+                    var topLayer = layers[0];
+                    selectedLayer = topLayer;
+                    selectedMarker = null;
+                    var matched = layerNodeMap.find(function(x) { return x.layer === topLayer; });
+                    if (matched) showLayerFooter(matched);
+                    if (structVisible) refreshStructureTree();
+                    else showToast((safeVal(topLayer, 'layerName') || T('INSP_Unnamed')) + ' (' + getLayerTypeName(topLayer) + ')');
+                }
+            } catch (err) {}
+        }
+
+        MotionUI.bindShortcuts(stepFrame, btnPlay, toggleMetaPanel, toggleStruct, showControls, {copy:copyCurrentFrame});
+
+        // --- Render & Debug Options + Markers ---
+        function renderPagMarkers() {
+            pagMarkers = [];
+            if (progressMarkers) progressMarkers.innerHTML = '';
+            if (!pagFile || duration <= 0) return;
+            var allMarkers = [];
+            var seenMarkers = {};
+            function addMarkerVector(vec, owner) {
+                if (!vec) return;
+                try {
+                    var count = typeof vec.size === 'function' ? vec.size() : (vec.length || 0);
+                    var fps = (owner && typeof owner.frameRate === 'function') ? owner.frameRate() : (pagMeta && pagMeta.fps);
+                    if (!fps || fps <= 0) fps = 30;
+                    for (var i = 0; i < count; i++) {
+                        var m = typeof vec.get === 'function' ? vec.get(i) : vec[i];
+                        if (!m) continue;
+                        // PAGMarker.startTime is in frames of the owning layer/composition.
+                        var localUs = (m.startTime || 0) / fps * 1000000;
+                        var globalUs = localUs;
+                        if (owner && typeof owner.localTimeToGlobal === 'function') {
+                            try { globalUs = owner.localTimeToGlobal(localUs); } catch (e) {}
+                        }
+                        var comment = m.comment || 'Marker';
+                        var dedupeKey = Math.round(globalUs) + '|' + comment;
+                        if (seenMarkers[dedupeKey]) continue;
+                        seenMarkers[dedupeKey] = 1;
+                        allMarkers.push({ startUs: globalUs, comment: comment });
+                    }
+                } catch (e) {}
+            }
+            function collectMarkers(layer) {
+                if (!layer) return;
+                if (typeof layer.markers === 'function') {
+                    try { addMarkerVector(layer.markers(), layer); } catch (e) {}
+                }
+                if (typeof layer.numChildren === 'function') {
+                    try {
+                        var n = layer.numChildren();
+                        for (var j = 0; j < n; j++) collectMarkers(layer.getLayerAt(j));
+                    } catch (e) {}
+                }
+            }
+            collectMarkers(pagFile);
+            // AE markers on audio layers are stored on the composition's audioMarkers list.
+            if (typeof pagFile.audioMarkers === 'function') {
+                try { addMarkerVector(pagFile.audioMarkers(), pagFile); } catch (e) {}
+            }
+            allMarkers.sort(function(a, b) { return a.startUs - b.startUs; });
+            pagMarkers = allMarkers;
+            allMarkers.forEach(function(m) {
+                if (!progressMarkers) return;
+                var p = Math.max(0, Math.min(1, m.startUs / duration));
+                var el = document.createElement('div');
+                el.className = 'prog-marker';
+                el.style.left = (p * 100).toFixed(2) + '%';
+                el.title = m.comment + ' (' + (m.startUs / 1000000).toFixed(2) + 's)';
+                el.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    seekToMarker(m);
+                });
+                progressMarkers.appendChild(el);
+            });
+            if (allMarkers.length) log('Markers: ' + allMarkers.map(function(m) { return m.comment + '@' + (m.startUs / 1000000).toFixed(2) + 's'; }).join(', '));
+        }
+
+        function setPillGroup(id, val) {
+            var grp = document.getElementById(id);
+            if (!grp) return;
+            grp.querySelectorAll('.opt-pill').forEach(function(b) {
+                b.classList.toggle('active', b.dataset.val === String(val));
+            });
+        }
+
+        function syncPagOptsUI() {
+            if (!pagView || !pagFile) return;
+            var chkC = document.getElementById('chkCache');
+            var chkV = document.getElementById('chkVideo');
+            if (chkC && typeof pagView.cacheEnabled === 'function') chkC.checked = pagView.cacheEnabled();
+            if (chkV && typeof pagView.videoEnabled === 'function') chkV.checked = pagView.videoEnabled();
+            if (typeof pagView.cacheScale === 'function') setPillGroup('grpCacheScale', pagView.cacheScale());
+            if (typeof pagView.scaleMode === 'function') setPillGroup('grpScaleMode', pagView.scaleMode());
+            if (typeof pagFile.timeStretchMode === 'function') setPillGroup('grpStretch', pagFile.timeStretchMode());
+        }
+
+        if (btnOpts) {
+            btnOpts.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var willShow = !optsMenu.classList.contains('show');
+                closeTopPopups('opts');
+                optsMenu.classList.toggle('show', willShow);
+                if (willShow) syncPagOptsUI();
+            });
+        }
+        var chkCache = document.getElementById('chkCache');
+        if (chkCache) chkCache.addEventListener('change', function() {
+            if (pagView && typeof pagView.setCacheEnabled === 'function') pagView.setCacheEnabled(chkCache.checked);
+        });
+        var chkVideo = document.getElementById('chkVideo');
+        if (chkVideo) chkVideo.addEventListener('change', function() {
+            if (pagView && typeof pagView.setVideoEnabled === 'function') pagView.setVideoEnabled(chkVideo.checked);
+        });
+        document.querySelectorAll('#grpCacheScale .opt-pill').forEach(function(b) {
+            b.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var v = parseFloat(b.dataset.val);
+                if (pagView && typeof pagView.setCacheScale === 'function') pagView.setCacheScale(v);
+                setPillGroup('grpCacheScale', v);
+            });
+        });
+        document.querySelectorAll('#grpMaxFps .opt-pill').forEach(function(b) {
+            b.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var v = parseInt(b.dataset.val, 10);
+                if (pagView && typeof pagView.setMaxFrameRate === 'function') pagView.setMaxFrameRate(v > 0 ? v : 60);
+                setPillGroup('grpMaxFps', v);
+            });
+        });
+        document.querySelectorAll('#grpSpeed .opt-pill').forEach(function(b) {
+            b.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var spd = parseFloat(b.dataset.val);
+                if (pagFile && origDuration > 0 && typeof pagFile.setDuration === 'function') {
+                    duration = Math.round(origDuration / spd);
+                    pagFile.setDuration(duration);
+                    if (pagView && typeof pagView.flush === 'function') pagView.flush();
+                }
+                setPillGroup('grpSpeed', spd);
+            });
+        });
+        document.querySelectorAll('#grpScaleMode .opt-pill').forEach(function(b) {
+            b.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var m = parseInt(b.dataset.val, 10);
+                if (pagView && typeof pagView.setScaleMode === 'function') {
+                    var wrap = document.getElementById('canvasWrap');
+                    var dpr = window.devicePixelRatio || 1;
+                    if (m === 0) {
+                        canvas.style.width = '';
+                        canvas.style.height = '';
+                        canvas.width = pagWidth;
+                        canvas.height = pagHeight;
+                    } else if (wrap) {
+                        canvas.style.width = '100%';
+                        canvas.style.height = '100%';
+                        canvas.width = Math.max(1, Math.round(wrap.clientWidth * dpr));
+                        canvas.height = Math.max(1, Math.round(wrap.clientHeight * dpr));
+                    }
+                    if (typeof pagView.updateSize === 'function') pagView.updateSize();
+                    pagView.setScaleMode(m);
+                    if (typeof pagView.flush === 'function') pagView.flush();
+                }
+                setPillGroup('grpScaleMode', m);
+            });
+        });
+        document.querySelectorAll('#grpStretch .opt-pill').forEach(function(b) {
+            b.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var m = parseInt(b.dataset.val, 10);
+                if (pagFile && typeof pagFile.setTimeStretchMode === 'function') {
+                    pagFile.setTimeStretchMode(m);
+                    if (pagMeta) { pagMeta.timeStretchMode = m; updateMetaPanel(); }
+                }
+                setPillGroup('grpStretch', m);
+            });
+        });
+        var btnFreeCache = document.getElementById('btnFreeCache');
+        if (btnFreeCache) btnFreeCache.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (pagView && typeof pagView.freeCache === 'function') {
+                pagView.freeCache();
+                showToast(T('TOAST_CacheFreed'));
+            }
+        });
+
+        // --- Messages from C# ---
+        window.addEventListener('message', function(e) {
+            var msg = e.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'loadFile') { fileSize = msg.fileSize || 0; loadFile(msg.base64, msg.libpagSrc, msg.wasmSrc); }
+        });
+
+        log('Page ready');
+        if (window.chrome && window.chrome.webview)
+            window.chrome.webview.postMessage({type:'ready'});
+    })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Plugin.cs" Link="galaceaneffectsviewer\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)GalaceanSceneDetector.cs" Link="galaceaneffectsviewer\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)GalaceanViewerPanel.xaml.cs" Link="galaceaneffectsviewer\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
