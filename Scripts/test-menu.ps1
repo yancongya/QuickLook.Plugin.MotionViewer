@@ -1,6 +1,6 @@
-﻿param([string]$Bin="$PSScriptRoot\..\bin\Release",[switch]$Standalone)
+param([string]$Bin="$PSScriptRoot\..\bin\Release",[switch]$Standalone)
 $ErrorActionPreference='Stop'
-$root=(Resolve-Path "$PSScriptRoot\..\..").Path
+$root=(Resolve-Path "$PSScriptRoot\..").Path
 $env:MOTIONVIEWER_SETTINGS_ROOT=Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms
 if($Standalone){ $Bin="$root\pagviewer\bin\Release" }
@@ -183,5 +183,6 @@ foreach($ext in 'pag','svga','json','zip','mp4','txt'){
     if($v.CanHandle($file)){throw "False positive $ext"}
 }
 Write-Host 'PASS ZIP and malformed/ordinary files'
+
 
 
