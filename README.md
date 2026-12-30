@@ -29,6 +29,8 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG** 
 | [QuickLook.Plugin.PluginManager](https://github.com/yancongya/QuickLook.Plugin.PluginManager) | Plugin manager for QuickLook's data folder |
 | [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook host application |
 
+> Development and release work uses the global [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) Agent Skill. Install it with `skilldo install --url https://github.com/yancongya/quicklook-plugin-ship` (or `skilldo track-local` for a local checkout); this repository does not bundle a copy.
+
 ## Features
 
 - **Four formats in one plugin**: PAG (libpag WASM), SVGA 1.x/2.x, Alpha Video (VAP metadata or pixel probing with WebGL compositing), and Galacean Effects (scene JSON or Export Web ZIP via `@galacean/effects` 2.11.2)
@@ -43,7 +45,9 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG** 
 
 ## Preview
 
-These images are generated from the real WPF/WebView2 panel by `Scripts/capture-screenshots.ps1` (1000×700 CSS viewport at 2×, `galaceaneffectsviewer/Samples/find-flower.zip`).
+These images are generated from the real WPF/WebView2 panel by `Scripts/capture-screenshots.ps1` (1000×700 CSS viewport at 2×, `galaceaneffectsviewer/Samples/find-flower.zip`). The demo video is produced by `Scripts/record-demo.ps1`: the Windows 11-style File Explorer is a UI mockup that selects each sample, presses Space to open the real preview as a centered floating window, and switches between `PAG_LOGO.pag`, `rose.svga`, `alphaplayer_heartbeats.mp4`, and `find-flower.zip`; the preview window frames are captured from the real plugin. It covers playback controls, info, file structure, background switching, playback options, the format takeover menu, and canvas zoom / drag-pan / double-click reset in each format.
+
+https://github.com/user-attachments/assets/028f6595-a60b-4b1c-b000-ee25d2926108
 
 | Playback & timeline | Info & performance | File structure | Playback options |
 | --- | --- | --- | --- |

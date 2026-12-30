@@ -19,7 +19,9 @@ param(
     [double]$Zoom = 2,
     [string]$OutDir = '',
     [string]$Sample = '',
-    [switch]$Check
+    [switch]$Check,
+    [switch]$Video,
+    [string]$VideoOut = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,6 +141,37 @@ function Invoke-Check {
         }
     }
 
+    $videoPath = Join-Path $OutDir 'showcase.mp4'
+    if (Test-Path -LiteralPath $videoPath) {
+        $videoSize = (Get-Item -LiteralPath $videoPath).Length
+        if ($videoSize -lt 50000) {
+            Write-Host ("FAIL  video    showcase.mp4 is too small ({0} bytes)" -f $videoSize) -ForegroundColor Red
+            $fail++
+        } else {
+            & ffmpeg -v error -i $videoPath -f null - 2>$null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "FAIL  video    showcase.mp4 could not be decoded" -ForegroundColor Red
+                $fail++
+            } else {
+                Write-Host ("PASS  video    showcase.mp4 ({0:N0} bytes)" -f $videoSize) -ForegroundColor Green
+                $pass++
+            }
+        }
+        foreach ($pair in @(
+            @{ Path = (Join-Path $repoRoot 'README.md'); Label = 'README.md' },
+            @{ Path = (Join-Path $repoRoot 'README.zh-CN.md'); Label = 'README.zh-CN.md' }
+        )) {
+            $text = [System.IO.File]::ReadAllText($pair.Path)
+            if ($text -match 'user-attachments/assets/') {
+                Write-Host ("PASS  readme-video {0} references a GitHub attachment" -f $pair.Label) -ForegroundColor Green
+                $pass++
+            } else {
+                Write-Host ("FAIL  readme-video {0} is missing an embedded GitHub attachment video" -f $pair.Label) -ForegroundColor Red
+                $fail++
+            }
+        }
+    }
+
     Write-Host ''
     Write-Host ("TOTAL pass={0} fail={1}" -f $pass, $fail)
     if ($fail -gt 0) { exit 1 }
@@ -146,6 +179,16 @@ function Invoke-Check {
 }
 
 if ($Check) { Invoke-Check }
+
+if ($Video) {
+    $recordScript = Join-Path $PSScriptRoot 'record-demo.ps1'
+    $recordArgs = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $recordScript, '-Locale', $Locale[0])
+    if ($BundleBin) { $recordArgs += @('-BundleBin', $BundleBin) }
+    if ($OutDir) { $recordArgs += @('-OutDir', $OutDir) }
+    if ($VideoOut) { $recordArgs += @('-OutFile', $VideoOut) }
+    & powershell @recordArgs
+    exit $LASTEXITCODE
+}
 
 if (-not (Test-Path -LiteralPath (Join-Path $binDir "$assemblyName.dll"))) {
     throw "Build output not found in $binDir. Run Scripts\build.ps1 first."

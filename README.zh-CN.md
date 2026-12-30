@@ -29,6 +29,8 @@
 | [QuickLook.Plugin.PluginManager](https://github.com/yancongya/QuickLook.Plugin.PluginManager) | QuickLook 数据目录管理面板 |
 | [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook 宿主主程序 |
 
+> 开发与发版请配合全局 [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) Agent Skill 使用：通过 `skilldo install --url https://github.com/yancongya/quicklook-plugin-ship` 安装，本地开发可用 `skilldo track-local` 指向本地仓库；本仓库不内嵌 Skill 副本。
+
 ## 功能特性
 
 - **一个插件覆盖四种格式**：PAG（libpag WASM）、SVGA 1.x/2.x、Alpha Video（VAP 元数据或像素探测 + WebGL 合成）、Galacean Effects（场景 JSON 或导出 Web ZIP，内嵌 `@galacean/effects` 2.11.2）
@@ -43,7 +45,9 @@
 
 ## 界面预览
 
-以下图片由 `Scripts/capture-screenshots.ps1` 从真实 WPF/WebView2 面板生成（1000×700 CSS 视口，2× DPI，示例为 `galaceaneffectsviewer/Samples/find-flower.zip`）。
+以下图片由 `Scripts/capture-screenshots.ps1` 从真实 WPF/WebView2 面板生成（1000×700 CSS 视口，2× DPI，示例为 `galaceaneffectsviewer/Samples/find-flower.zip`）。演示视频由 `Scripts/record-demo.ps1` 生成：Windows 11 风格文件资源管理器为界面模拟，演示选中示例文件后按 Space 以居中浮层窗口打开真实预览，并在 `PAG_LOGO.pag`、`rose.svga`、`alphaplayer_heartbeats.mp4`、`find-flower.zip` 之间切换；浮层预览画面均来自真实插件面板录制，覆盖各格式的播放控制、信息、文件结构、背景切换、播放选项、格式接管菜单，以及画布滚轮缩放、拖拽平移和双击复位。
+
+https://github.com/user-attachments/assets/028f6595-a60b-4b1c-b000-ee25d2926108
 
 | 播放与时间轴 | 信息与性能 | 文件结构 | 播放选项 |
 | --- | --- | --- | --- |
