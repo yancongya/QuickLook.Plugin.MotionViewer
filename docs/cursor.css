@@ -1,0 +1,45 @@
+/* A custom pointer for the MotionViewer site.
+   The chip borrows the file card of the hero folder: a small paper square with
+   a folded corner and a hot spot in the middle. It trails the real cursor
+   with a damped spring, so the page keeps a sense of weight. */
+
+html.mv-cursor,html.mv-cursor *{cursor:none !important}
+
+.mv-pointer{
+  position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000;
+  pointer-events:none;opacity:0;transition:opacity .2s ease;
+}
+.mv-pointer[data-on="1"]{opacity:1}
+.mv-pointer[data-off="1"]{opacity:0}
+
+.mv-chip{
+  position:absolute;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;
+  box-sizing:border-box;border:1.6px solid #0867ef;border-radius:7px;
+  background:linear-gradient(160deg,#ffffff,#e9f3ff);overflow:hidden;
+  box-shadow:0 3px 10px #0a4aad2e;will-change:transform;
+  transition:box-shadow .22s ease;
+}
+.mv-pointer[data-state="link"] .mv-chip{box-shadow:0 5px 16px #0a4aad3d,0 0 0 5px #0867ef1f}
+.mv-corner{
+  position:absolute;right:-1px;top:-1px;width:10px;height:10px;
+  background:linear-gradient(135deg,#a5d8ff,#377bff);
+  clip-path:polygon(0 0,100% 0,100% 100%);
+}
+.mv-dot{
+  position:absolute;left:50%;top:50%;width:3.4px;height:3.4px;margin:-1.7px 0 0 -1.7px;
+  border-radius:50%;background:#0867ef;
+}
+
+/* A soft puff that only shows while the pointer is actually moving. */
+.mv-trail{
+  position:absolute;left:0;top:0;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;
+  border-radius:50%;opacity:0;will-change:transform,opacity;
+  background:radial-gradient(circle,#86c9ffcc,#86c9ff00 70%);
+}
+
+/* Text runs get a plain caret instead of the card. */
+.mv-bar{
+  position:absolute;left:0;top:0;width:2px;height:19px;margin:-9.5px 0 0 -1px;
+  border-radius:1px;background:#0867ef;opacity:0;transition:opacity .15s ease;
+}
+.mv-pointer[data-state="text"] .mv-bar{opacity:1}

@@ -185,12 +185,28 @@ function mount(){
  frame.title='MotionViewer · '+formats[index][0];
  frame.allow='autoplay; clipboard-write';
  frame.src='runtime/'+formats[index][3]+'.html?kind='+formats[index][1]+'&lang='+t('zh','en');
+ frame.addEventListener('load',()=>installCursor(frame));
+ frame.addEventListener('mouseenter',()=>window.mvCursor?.suspend());
+ frame.addEventListener('mouseleave',()=>window.mvCursor?.resume());
  $('screen').append(frame);
+}
+// The player runs in its own document. Give it the same pointer, otherwise
+// the chip stops dead at the edge of the frame.
+function installCursor(frame){
+ const doc=frame.contentDocument;
+ if(!doc)return;
+ const link=doc.createElement('link');
+ link.rel='stylesheet';link.href='../cursor.css';
+ doc.head.append(link);
+ const script=doc.createElement('script');
+ script.src='../cursor.js';
+ doc.body.append(script);
 }
 function unmount(){
  clearTimeout(timeout);
  $('receipt').hidden=true;frame?.remove();frame=null;ready=false;
  $('reopen').hidden=false;
+ window.mvCursor?.resume();
 }
 // The real player changes bounds from the chosen file to its final rectangle.
 // Reuse its iframe when the guide gives way to the format settings.
@@ -500,11 +516,12 @@ function translate(){
   node.innerHTML=en?node.dataset.en:node.dataset.zh;
  });
  $('rail').replaceChildren();
- [...formats.map((f,i)=>[f[6],['pag-official.png','svga.png','alpha.png','galacean.png'][i]]),['PluginManager','manager-logo.svg']].forEach(([name,icon],i)=>{
+ [...formats.map((f,i)=>[f[6],['pag-official.png','svga.png','alpha.png','galacean.png'][i]]),['PluginManager','manager-logo.svg']].forEach(([name,icon])=>{
   const a=document.createElement('a');
-  a.href=i===3?'#preview':'https://yancongya.github.io/QuickLook.Plugin.'+name+'/';
-  if(i===3)a.onclick=e=>{e.preventDefault();choose(3);jump('preview')};
-  a.innerHTML='<img alt="" src="assets/'+icon+'">'+(i===3?t('Galacean 在线体验','Try Galacean'):name)+' ↗';
+  a.href='https://yancongya.github.io/QuickLook.Plugin.'+name+'/';
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  a.innerHTML='<img alt="" src="assets/'+icon+'">'+name+' ↗';
   $('rail').append(a);
  });
  setup();renderRoutes();
