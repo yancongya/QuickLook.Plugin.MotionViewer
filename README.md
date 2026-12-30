@@ -33,7 +33,7 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG** 
 
 ## Features
 
-- **Four formats in one plugin**: PAG (libpag WASM), SVGA 1.x/2.x, Alpha Video (VAP metadata or pixel probing with WebGL compositing), and Galacean Effects (scene JSON or Export Web ZIP via `@galacean/effects` 2.11.2)
+- **Four formats in one plugin**: PAG (libpag WASM), SVGA 1.x/2.x, Alpha Video (VAP/YYEVA metadata or multi-frame probing with WebGL compositing), and Galacean Effects (scene JSON or Export Web ZIP via `@galacean/effects` 2.11.2)
 - **Shared core, independent format modules**: the common WPF/WebView2 shell and interactions are maintained once in `MotionViewer.Core/Shared`, while detection and playback adapters stay in each standalone plugin; the aggregate workspace build automatically syncs the core and uses the latest format modules, so MotionViewer never duplicates format implementations
 - **Format takeover menu**: priority 101; turn individual formats on or off in the toolbar menu. Disabled formats fall back to other plugins, including the four standalone viewers
 - **Shared player controls**: play/pause, frame stepping, timeline seeking, volume/mute, loop, auto-hiding controls, and format-specific options
@@ -90,7 +90,7 @@ https://github.com/user-attachments/assets/028f6595-a60b-4b1c-b000-ee25d2926108
 - **Runtime dependency**: the panel requires the WebView2 Runtime and WebGL; performance depends on the local GPU and WebView2 build
 - **PNG export**: the current frame is saved beside the source file, so that directory must be writable
 - **Galacean Effects packaging**: editor "Publish" scene JSON with its sibling `images/`, `downgrade/`, `media/`, and `bins/` folders, or an Export Web ZIP package, are supported
-- **Alpha Video scope**: transparent video detection prefers VAP metadata and falls back to pixel probing; it does not promise every ordinary video will be detected as transparent
+- **Alpha Video detection**. Hold the preview mode button and choose Smart (default), Metadata only or Relaxed (two frames). Both plugins share this setting on subsequent opens. Filename overrides take priority by default. For minimal false positives choose Metadata only and disable filename overrides. Short, flat or untagged clips may fall back to QuickLook. Basic compositing excludes encrypted files and dynamic resource replacement.
 - **System language**: the interface follows the system language (Chinese/English)
 
 ## Requirements

@@ -220,6 +220,13 @@
             <div class="mode-item" data-mode="alpha"><span class="mi-label">透明合成</span><span class="mi-check" data-icon="check"></span></div>
             <div class="mode-item" data-mode="alphaOnly"><span class="mi-label">仅 Alpha 遮罩</span><span class="mi-check" data-icon="check"></span></div>
             <div class="mode-item" data-mode="video"><span class="mi-label">普通视频</span><span class="mi-check" data-icon="check"></span></div>
+            <div id="detectPolicy" hidden style="padding:8px 12px;border-top:1px solid #ffffff26;font-size:12px">
+                <label for="policyMode" id="policyLabel"></label>
+                <select id="policyMode" style="display:block;margin:6px 0;color:white;background:#303039;padding:4px">
+                    <option value="smart"></option><option value="metadata"></option><option value="relaxed"></option>
+                </select>
+                <label><input type="checkbox" id="allowMarker"> <span id="markerLabel"></span></label>
+            </div>
         </div>
         <div id="sideMenu" class="dropMenu">
             <div class="mode-head mi-label">Alpha 位置</div>
@@ -374,7 +381,22 @@
         // 当前生效的拼接方案
         var candidates = [], current = null, lastScores = null;
         // 宿主下发的 vapc 元数据（腾讯 VAP 官方对位坐标，已归一化）；非 null 时跳过像素自检
-        var hostVapc = null;
+        var hostVapc = null, isYy = false;
+        function setupPolicy(policy) {
+            if (!policy) return;
+            var box=document.getElementById('detectPolicy'), select=document.getElementById('policyMode');
+            var marker=document.getElementById('allowMarker'), zh=lang==='zh';
+            box.hidden=false;
+            document.getElementById('policyLabel').textContent=zh?'下次预览时接管':'Open next time';
+            document.getElementById('markerLabel').textContent=zh?'允许文件名强制识别':'Allow filename override';
+            var labels=zh?['智能识别','仅官方元数据','宽松识别']:['Smart detection','Metadata only','Relaxed detection'];
+            labels.forEach(function(label,i){select.options[i].textContent=label;});
+            select.value=policy.Mode;
+            marker.checked=policy.AllowMarker;
+            box.onchange=function(){
+                window.chrome.webview.postMessage('alpha-policy|'+select.value+'|'+(marker.checked?'on':'off'));
+            };
+        }
         var SPEEDS = [0.5, 1, 1.5, 2];
         var speedIdx = 1;
 
@@ -492,7 +514,7 @@
 
         function packLabel(c) {
             if (!c) return '-';
-            if (c.pack === 'vapc') return T('PACK_Vapc');
+            if (c.pack === 'vapc') return isYy ? 'YYEVA' : T('PACK_Vapc');
             return c.pack === 'half' ? T('PACK_Half') : T('PACK_Vap');
         }
         function sideLabel(c) {
@@ -1100,7 +1122,7 @@
             packingAuto = true;
             autoResolved = 'alpha';
             autoChecked = true;
-            autoNote = T('AUTO_Metadata');
+            autoNote = isYy ? 'YYEVA' : T('AUTO_Metadata');
             await applyPacking(cand, cand._lg);
             log('vapc metadata: rgb=[' + cand.rgb.join(',') + '] alpha=[' + cand.alpha.join(',') +
                 '] out=' + cand.outW + 'x' + cand.outH);
@@ -1503,6 +1525,8 @@
                 fileSize = msg.fileSize || 0;
                 isVapx = !!msg.isVapx;
                 hostVapc = msg.vapc || null;
+                isYy=!!msg.isYy;
+                setupPolicy(msg.policy);
                 viewMode = 'auto';
                 autoResolved = 'alpha';
                 packingAuto = true;
@@ -1552,8 +1576,6 @@
                 updateInfo();
                 updatePlayBtn();
                 if (!rafId) rafId = requestAnimationFrame(tick);
-                if (window.chrome && window.chrome.webview)
-                    window.chrome.webview.postMessage({type:'loaded'});
                 log('metadata ' + vw + 'x' + vh + ', ' + candidates.length + ' candidates');
 
                 if (hostVapc && hostVapc.rgb && hostVapc.alpha) {
@@ -1562,6 +1584,8 @@
                     await buildCompositor();
                     await runAutoDetect();
                 }
+                if (window.chrome && window.chrome.webview)
+                    window.chrome.webview.postMessage({type:'loaded'});
                 srcVideo.play().catch(function() { });
             } catch (err) {
                 fail(err.message || String(err));

@@ -33,7 +33,7 @@
 
 ## 功能特性
 
-- **一个插件覆盖四种格式**：PAG（libpag WASM）、SVGA 1.x/2.x、Alpha Video（VAP 元数据或像素探测 + WebGL 合成）、Galacean Effects（场景 JSON 或导出 Web ZIP，内嵌 `@galacean/effects` 2.11.2）
+- **一个插件覆盖四种格式**：PAG（libpag WASM）、SVGA 1.x/2.x、Alpha Video（VAP/YYEVA 元数据或多帧探测 + WebGL 合成）、Galacean Effects（场景 JSON 或导出 Web ZIP，内嵌 `@galacean/effects` 2.11.2）
 - **共享核心 + 独立格式模块**：公共 WPF/WebView2 外壳与交互由 `MotionViewer.Core/Shared` 统一维护，格式识别与播放适配留在各独立插件；总工作区构建时自动同步核心并读取最新格式模块，无需在聚合版重复实现
 - **格式接管菜单**：优先级 101，可在工具栏菜单逐项开关格式；关闭后 QuickLook 继续匹配其他插件，包括四个独立版
 - **公共播放器控制**：播放/暂停、逐帧、时间轴跳转、音量/静音、循环、自动隐藏控制栏，以及各格式专属选项
@@ -84,13 +84,13 @@ https://github.com/user-attachments/assets/028f6595-a60b-4b1c-b000-ee25d2926108
 
 ## 注意事项
 
-- **路由边界**：PAG 按 `.pag` 扩展名和 PAG 文件头识别；SVGA 接受 `.svga`；Alpha Video 检查 `.mp4` / `.mov` / `.m4v`，普通或不确定视频交还 QuickLook 的 VideoViewer；Galacean Effects 检查 `.json` 场景和 `.zip` 导出包
+- **路由边界**：仅检测 `.mp4`、`.mov`、`.m4v`，证据不足时交回 QuickLook。
 - **优先级与回退**：MotionViewer 优先级为 101，会先于四个独立版尝试。菜单关闭某项格式后由宿主继续匹配；菜单始终至少保留一项开启
 - **设置保存**：格式开关写入 QuickLook 本地数据目录下的 `MotionViewer.formats`；菜单内修改即时生效，外部修改最多五秒后生效
 - **运行依赖**：内嵌播放器依赖 WebView2 Runtime 与 WebGL；实际性能取决于本机 GPU 和 WebView2 版本
 - **PNG 导出**：当前帧保存在源文件旁边，因此该目录需要可写
 - **Galacean Effects 交付**：支持编辑器“发布”的场景 JSON 及其同级 `images/`、`downgrade/`、`media/`、`bins/` 资源目录，也支持“导出 Web”的 ZIP 包
-- **Alpha Video 范围**：透明视频识别优先使用 VAP 元数据，像素探测兜底；不承诺所有普通视频都能被判定为透明视频
+- **透明视频接管**：长按预览模式按钮，选择智能识别（默认）、仅官方元数据或宽松识别（两帧）。设置与另一版本共享，下次打开文件生效。文件名强制识别默认优先，可单独关闭。希望尽量避免误接管时，选“仅官方元数据”并关闭文件名强制识别。无配置素材、纯色或过短动画可能交回系统。支持基础合成，不包含加密素材解密或动态资源替换。
 - **界面语言**：跟随系统语言自动切换中文/英文
 
 ## 系统要求
