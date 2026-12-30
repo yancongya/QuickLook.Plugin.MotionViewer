@@ -25,12 +25,14 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG** 
 | [QuickLook.Plugin.PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) | PAG animation preview plugin |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA animation preview plugin |
 | [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha-channel transparent video preview plugin |
+| [QuickLook.Plugin.GalaceanEffectsViewer](https://github.com/yancongya/QuickLook.Plugin.GalaceanEffectsViewer) | Galacean Effects scene preview plugin |
 | [QuickLook.Plugin.PluginManager](https://github.com/yancongya/QuickLook.Plugin.PluginManager) | Plugin manager for QuickLook's data folder |
 | [QuickLook](https://github.com/QL-Win/QuickLook) | QuickLook host application |
 
 ## Features
 
 - **Four formats in one plugin**: PAG (libpag WASM), SVGA 1.x/2.x, Alpha Video (VAP metadata or pixel probing with WebGL compositing), and Galacean Effects (scene JSON or Export Web ZIP via `@galacean/effects` 2.11.2)
+- **Shared core, independent format modules**: the common WPF/WebView2 shell and interactions are maintained once in `MotionViewer.Core/Shared`, while detection and playback adapters stay in each standalone plugin; the aggregate workspace build automatically syncs the core and uses the latest format modules, so MotionViewer never duplicates format implementations
 - **Format takeover menu**: priority 101; turn individual formats on or off in the toolbar menu. Disabled formats fall back to other plugins, including the four standalone viewers
 - **Shared player controls**: play/pause, frame stepping, timeline seeking, volume/mute, loop, auto-hiding controls, and format-specific options
 - **Canvas and backgrounds**: Ctrl+wheel zoom, drag to pan, double-click to reset; short click cycles the background, hold for ~450 ms or right-click opens the full palette
@@ -107,17 +109,26 @@ The package is `QuickLook.Plugin.MotionViewer.qlplugin`. Run `Scripts/test-menu.
 ## Project structure
 
 ```
-├── MotionViewer.Core/Shared/       # Shared WPF shell and WebView2 player UI
-├── pagviewer/                      # PAG format module and libpag Web runtime
-├── SvgaViewer/                     # SVGA format module and SVGAPlayer runtime
-├── alphavideoviewer/               # Alpha Video format module and compositor
-├── galaceaneffectsviewer/          # Galacean Effects module and runtime
-├── Plugin.cs                       # IViewer entry (Priority 101; four-format router)
+├── MotionViewer.Core/Shared/       # Synced shared core: WPF shell and common WebView2 player UI (do not edit by hand)
+├── pagviewer/                      # PAG format module (detection, adapter, libpag Web runtime)
+├── SvgaViewer/                     # SVGA format module (detection, adapter, SVGAPlayer runtime)
+├── alphavideoviewer/               # Alpha Video format module (probing, compositor, adapter)
+├── galaceaneffectsviewer/          # Galacean Effects format module (scene detection, adapter, runtime)
+├── Plugin.cs                       # Aggregate IViewer entry (Priority 101; four-format router and takeover menu)
 ├── Scripts/                        # Build, tests, screenshots and release helpers
 ├── docs/assets/                    # README screenshots and logo assets
 ├── Translations.config / */Translations.config
 └── LICENSE
 ```
+
+### Shared core and maintenance
+
+MotionViewer is the aggregate four-format preview plugin: `Plugin.cs` only owns the four-format router (Priority 101), per-format takeover switches and the `MotionViewer.formats` setting; it does not duplicate each format's detection or playback implementation.
+
+- Shared core `MotionViewer.Core/Shared`: maintains the WPF shell, WebView2 lifecycle, message bridge, export, localization, common player controls, background interaction, performance sampling and shared web layout/interactions once.
+- Format modules `pagviewer/`, `SvgaViewer/`, `alphavideoviewer/`, `galaceaneffectsviewer/`: each owns its `CanHandle` detection, playback adapter, format-specific UI and engine runtime; the standalone plugins and the aggregate build share the same module compile declarations (`MotionModule.targets`).
+- Aggregate workspace build: `scripts/build-motion.ps1` first runs `sync-motion-core.py --apply` to synchronize the shared core into each standalone plugin's `MotionCore/` snapshot (verified by `manifest.json`), then builds MotionViewer directly from the latest format-module sources. Shared-core fixes or format-module updates therefore automatically flow into the aggregate preview plugin on its next build without reimplementing them in the aggregate repository.
+- Release boundary: `MotionViewer.Core/Shared` and the four format directories in this repository are release snapshots synced from the aggregate workspace and should not be edited by hand. The standalone plugins keep their own Priority and packages and are released separately.
 
 ## Feedback
 
