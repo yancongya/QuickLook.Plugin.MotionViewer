@@ -43,3 +43,17 @@ html.mv-cursor,html.mv-cursor *{cursor:none !important}
   border-radius:1px;background:#0867ef;opacity:0;transition:opacity .15s ease;
 }
 .mv-pointer[data-state="text"] .mv-bar{opacity:1}
+
+/* While a marquee is drawn the chip becomes a crosshair and stops trailing,
+   so the selection box lines up with the pointer. */
+.mv-pointer[data-precise="1"] .mv-chip{
+  width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:0;
+  background:none;border:0;
+}
+.mv-pointer[data-precise="1"] .mv-chip:before,.mv-pointer[data-precise="1"] .mv-chip:after{
+  content:"";position:absolute;background:#0867ef;
+}
+.mv-pointer[data-precise="1"] .mv-chip:before{left:50%;top:0;width:1.5px;height:100%;margin-left:-.75px}
+.mv-pointer[data-precise="1"] .mv-chip:after{top:50%;left:0;height:1.5px;width:100%;margin-top:-.75px}
+.mv-pointer[data-precise="1"] .mv-corner,.mv-pointer[data-precise="1"] .mv-dot{display:none}
+.mv-pointer[data-precise="1"] .mv-trail{display:none}

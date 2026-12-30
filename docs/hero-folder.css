@@ -32,6 +32,24 @@
 #picker .files button.raised .file{transform:translateY(-26%) scale(1.19);filter:drop-shadow(0 2cqw 2cqw #0962e849)}
 #picker .files button[aria-pressed=true] .file{filter:drop-shadow(1.6px 0 #1675ff) drop-shadow(-1.6px 0 #1675ff) drop-shadow(0 -1.6px #1675ff) drop-shadow(0 1.3cqw 1cqw #0869ee44)}
 #picker #summary{width:94%;max-width:none;margin:clamp(15px,2.4svh,30px) auto clamp(16px,2.2svh,30px);font-size:15px;min-height:24px}
+/* Marquee selection. Long press, then drag: a dashed rectangle sweeps the
+   folder and picks every file card it touches. */
+#picker .files{user-select:none;-webkit-user-select:none}
+#picker .files button{touch-action:pan-y;-webkit-touch-callout:none}
+#picker .files.picking{cursor:crosshair}
+#picker .files.picking .file{cursor:crosshair}
+/* While the rectangle is being drawn the cards keep their size: a card that
+   lifts under the pointer would move in and out of the rectangle. */
+#picker .files.picking button.raised .file,#picker .files.picking button.near .file{transform:rotate(var(--turn))}
+.marquee{position:absolute;z-index:7;pointer-events:none;border:1.5px dashed #0a6bf0;border-radius:4px;background:#0a6bf014;box-shadow:0 0 0 1px #ffffffb0 inset;display:none}
+.marquee.on{display:block}
+.marquee .count{position:absolute;top:-1.55em;right:-1px;font:600 11px/1.4 Inter,system-ui,sans-serif;color:#0a6bf0;background:#fff;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 6px #0a4aad26}
+
+/* Files caught by the rectangle read as picked, not as the active one. */
+#picker .files button.picked .file{filter:drop-shadow(0 0 1.4px #0a6bf0) drop-shadow(0 0 1.4px #0a6bf0) drop-shadow(0 1cqw 1cqw #0a6bf033)}
+#picker .files button.picked .file:after{content:"";position:absolute;inset:0;z-index:2;mask:url(assets/paper.svg) center/contain no-repeat;background:linear-gradient(160deg,#0a6bf022,#0a6bf000 62%)}
+#picker .files button.picked{z-index:3}
+
 @media(max-height:800px){
  #picker .keyface{height:42px;width:178px;font-size:18px}
  #picker .hint{margin:0}

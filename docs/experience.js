@@ -146,19 +146,170 @@ function enterItems(selector){
  });
 }
 const samples=all('.files button');
-let selected=-1,hovered=-1;
+// `selection` holds every picked file. `selected` is the one that plays,
+// which is always the first entry of the selection.
+let selected=-1,hovered=-1,selection=new Set();
+// Marquee state. The dock reads it, so it has to exist before the dock runs.
+let holdTimer=0,holdStart=null,holdCard=null,marqueeLive=false,marqueeMoved=false,marqueeJustEnded=false,liveHits=new Set();
 function updateDock(){
  const current=hovered<0?selected:hovered;
  $('prevSample').setAttribute('aria-label',en?'Previous file':'上一个文件');
  $('nextSample').setAttribute('aria-label',en?'Next file':'下一个文件');
  samples.forEach((el,i)=>{
    el.setAttribute('aria-pressed',i===selected);
+   el.classList.toggle('picked',marqueeLive?liveHits.has(i):selection.has(i)&&i!==selected);
    el.classList.toggle('raised',i===current);
    el.classList.toggle('near',current>=0&&Math.abs(i-current)===1);
    el.style.setProperty('--side',Math.sign(i-current));
  });
- $('summary').textContent=current<0?(en?'Select a file to preview':'选择一个文件，试试空格预览'):summaries[current][+en];
+ $('summary').textContent=current<0?(en?'Pick a file and press Space · hold and drag to select several':'选择一个文件，按空格预览 · 长按拖拽可框选多个'):summaries[current][+en];
+ if(marqueeLive){
+  // While the rectangle is being drawn it owns the dock: the count follows
+  // the sweep, and the file that will play is only decided on release.
+  const n=liveHits.size;
+  $('summary').textContent=n?(en?`${n} files selected`:`已选中 ${n} 个文件`):(en?'Drag across the folder to select':'在文件夹里拖动以框选');
+  return;
+ }
+ if(selection.size>1){
+  const n=selection.size;
+  const label=formats[selected][0];
+  $('summary').textContent=en
+   ?`${n} files selected. Preview plays ${label} first.`
+   :`已选中 ${n} 个文件，播放先从 ${label} 开始。`;
+ }
 }
+// --- Marquee selection -------------------------------------------------------
+// Hold the folder, then drag: a rectangle sweeps across the file cards and
+// picks every one it touches. A plain click still picks a single file, and a
+// quick drag still hands the file to the native drag and drop, so the hold
+// has to outlast the pointer's own movement before it counts.
+const HOLD_MS=300,SLOP_MOUSE=4,SLOP_TOUCH=12;
+const filesBox=all('.files')[0];
+const marquee=document.createElement('div');
+marquee.className='marquee';
+marquee.innerHTML='<span class="count"></span>';
+filesBox.appendChild(marquee);
+
+function marqueeRect(){
+ const box=filesBox.getBoundingClientRect();
+ const x=Math.min(holdStart.x,holdStart.mx),y=Math.min(holdStart.y,holdStart.my);
+ const w=Math.abs(holdStart.mx-holdStart.x),h=Math.abs(holdStart.my-holdStart.y);
+ return {x,y,w,h,box};
+}
+// A card counts as picked when the rectangle overlaps it by a real margin,
+// so a graze along the edge does not grab it.
+function pickUnder(rect){
+ const picked=[];
+ samples.forEach((el,i)=>{
+  // The paper card is what the eye sees, and it is tilted: measure that.
+  const r=(el.querySelector('.file')||el).getBoundingClientRect();
+  const ox=Math.min(rect.x+rect.w,r.right)-Math.max(rect.x,r.left);
+  const oy=Math.min(rect.y+rect.h,r.bottom)-Math.max(rect.y,r.top);
+  if(ox>6&&oy>6)picked.push(i);
+ });
+ return picked;
+}
+function paintMarquee(){
+ const rect=marqueeRect();
+ marquee.style.left=(rect.x-rect.box.left)+'px';
+ marquee.style.top=(rect.y-rect.box.top)+'px';
+ marquee.style.width=rect.w+'px';
+ marquee.style.height=rect.h+'px';
+ const hit=pickUnder(rect);
+ liveHits=new Set(hit);
+ marquee.querySelector('.count').textContent=hit.length?String(hit.length):'';
+ updateDock();
+}
+function armMarquee(){
+ holdTimer=0;
+ if(!holdStart||mode!=='pick')return;
+ marqueeLive=true;
+ // The card under the pointer must not start a native drag: once the browser
+ // owns the gesture no further pointer move reaches the marquee.
+ if(holdCard)holdCard.draggable=false;
+ finishIntro();
+ filesBox.classList.add('picking');
+ marquee.classList.add('on');
+ window.mvCursor?.precise(true);
+ paintMarquee();
+}
+function endMarquee(commit){
+ clearTimeout(holdTimer);
+ holdTimer=0;
+ if(marqueeLive){
+  marqueeLive=false;
+  marquee.classList.remove('on');
+  marquee.querySelector('.count').textContent='';
+  filesBox.classList.remove('picking');
+  liveHits=new Set();
+  samples.forEach(el=>el.classList.remove('picked'));
+  window.mvCursor?.precise(false);
+ }
+ if(holdCard){holdCard.draggable=true;holdCard=null;}
+ if(commit&&marqueeMoved){
+  // The browser still fires a click for this press. Keep the flag until the
+  // next press so the marquee result survives, whatever the event order is.
+  marqueeJustEnded=true;
+  const hit=pickUnder(marqueeRect());
+  selection=new Set(hit);
+  if(hit.length){
+   // The first picked file is the one that plays.
+   selected=hit[0];
+   hovered=-1;
+   // Match a plain pick: switch the active format so the preview opens on
+   // the first file of the selection.
+   if(index!==selected){unmount();index=selected;setup()}
+  }else{
+   selection.clear();
+   selected=-1;
+  }
+  updateDock();
+ }
+ holdStart=null;
+ marqueeMoved=false;
+}
+filesBox.addEventListener('pointerdown',e=>{
+ if(e.button!==0||mode!=='pick')return;
+ marqueeJustEnded=false;
+ holdStart={x:e.clientX,y:e.clientY,mx:e.clientX,my:e.clientY,
+  slop:e.pointerType==='touch'?SLOP_TOUCH:SLOP_MOUSE};
+ holdCard=e.target.closest?e.target.closest('.files button'):null;
+ marqueeMoved=false;
+ clearTimeout(holdTimer);
+ holdTimer=setTimeout(armMarquee,HOLD_MS);
+});
+// The pointer is watched on the window, not on the folder: a press that ends
+// outside the folder still has to tell a marquee from a native drag.
+window.addEventListener('pointermove',e=>{
+ if(!holdStart)return;
+ holdStart.mx=e.clientX;holdStart.my=e.clientY;
+ if(!marqueeLive){
+  // Moving before the hold completes means the user meant to scroll or to
+  // drag the file somewhere. Let that gesture through untouched.
+  if(Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>holdStart.slop){
+   clearTimeout(holdTimer);holdTimer=0;
+   if(holdCard){holdCard.draggable=true;holdCard=null}
+   holdStart=null;
+  }
+  return;
+ }
+ marqueeMoved=true;
+ paintMarquee();
+});
+window.addEventListener('pointerup',()=>{if(holdStart)endMarquee(true)});
+window.addEventListener('pointercancel',()=>endMarquee(false));
+filesBox.addEventListener('dragstart',e=>{
+ if(marqueeLive){e.preventDefault();return}
+ // The browser took the gesture before the hold finished: this is a file
+ // drag, so the marquee gives up and lets the drop happen.
+ clearTimeout(holdTimer);holdTimer=0;holdStart=null;
+});
+// A press that ended as a marquee still produces a click. Swallow it so the
+// pick is not replaced by the single file under the pointer.
+filesBox.addEventListener('click',e=>{
+ if(marqueeJustEnded){e.stopPropagation();e.preventDefault();}
+},true);
+window.addEventListener('blur',()=>endMarquee(false));
 function setup(){
  const f=formats[index];
  $('kind').textContent=f[0];
@@ -278,6 +429,8 @@ function close(){
  all('.files button')[index].focus({preventScroll:true});
 }
 function choose(i,open=false){
+ // A plain pick replaces whatever the marquee had selected.
+ selection=new Set(i>=0?[i]:[]);
  selected=i;hovered=-1;updateDock();
  finishIntro();
  if(index!==i){unmount();index=i;setup()}
@@ -384,7 +537,7 @@ formats.forEach((f,i)=>{
  const file=all('.files button')[i];
  file.setAttribute('aria-label',f[0]+' · '+f[2]);
  file.onpointerenter=e=>{
-   if(e.pointerType==='touch'||mode!=='pick')return;
+   if(e.pointerType==='touch'||mode!=='pick'||marqueeLive)return;
    hovered=i;updateDock();
  };
  file.onpointerleave=()=>{if(hovered===i){hovered=-1;updateDock()}};

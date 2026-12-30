@@ -21,6 +21,9 @@
   let tx = 0, ty = 0, cx = 0, cy = 0, px = 0, py = 0;
   let lastTx = 0, lastTy = 0, tilt = 0, scale = 1, speed = 0;
   let state = 'default', pressed = false, on = false, ready = false, raf = 0, last = 0;
+  // While a marquee is being drawn the chip has to sit exactly under the
+  // real pointer, otherwise the selection box and the cursor disagree.
+  let precise = false;
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   // Frame rate independent damping: the chip eases toward the real cursor.
@@ -39,8 +42,8 @@
     // woke the loop. Keep dt positive or the damping term blows up.
     const dt = Math.min(0.034, Math.max(0.001, (now - last) / 1000));
     last = now;
-    const chipRate = reduce.matches ? 1 : 0.2;
-    const trailRate = reduce.matches ? 1 : 0.11;
+    const chipRate = reduce.matches || precise ? 1 : 0.2;
+    const trailRate = reduce.matches || precise ? 1 : 0.11;
     cx = damp(cx, tx, chipRate, dt);
     cy = damp(cy, ty, chipRate, dt);
     px = damp(px, tx, trailRate, dt);
@@ -122,6 +125,17 @@
     // while the pointer is over the frame.
     suspend() { pointer.dataset.off = '1'; },
     resume() { delete pointer.dataset.off; },
+    // A marquee needs the chip to track the pointer exactly.
+    precise(on) {
+      precise = on;
+      pointer.dataset.precise = on ? '1' : '0';
+      if (on) {
+        cx = tx; cy = ty; px = tx; py = ty;
+        tilt = 0; speed = 0;
+        scale = 1;
+      }
+      wake();
+    },
     state() { return state; }
   };
 })();
