@@ -15,13 +15,12 @@
 
 <p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
-一个 [QuickLook](https://github.com/QL-Win/QuickLook) 多格式动效预览插件，在一个 WebView2 面板里预览 **PAG**、**SVGA**、**Alpha Video** 和 **Galacean Effects**。[在线体验 MotionViewer](https://yancongya.github.io/QuickLook.Plugin.MotionViewer/)
+一个 [QuickLook](https://github.com/QL-Win/QuickLook) 多格式动效预览插件，在一个 WebView2 面板里预览 **PAG**（[libpag](https://github.com/Tencent/libpag)）、**SVGA**（[SVGAPlayer-Web](https://github.com/yyued/SVGAPlayer-Web)）、**Alpha Video**（[腾讯 VAP](https://github.com/Tencent/vap) / [字节 AlphaPlayer](https://github.com/bytedance/AlphaPlayer) / [YYEVA](https://github.com/yylive/YYEVA)）和 **Galacean Effects**（[effects-runtime](https://github.com/galacean/effects-runtime)）。[在线体验 MotionViewer](https://yancongya.github.io/QuickLook.Plugin.MotionViewer/)
 
 ## 相关仓库
 
 | 仓库 | 说明 |
 | --- | --- |
-| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | QuickLook 插件系列的工作区（meta）仓库，维护跨仓脚本与清单 |
 | [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | 插件系列的开发与发布规范（Agent Skill） |
 | [QuickLook.Plugin.PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) | PAG 动画预览插件 |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA 动画预览插件 |
@@ -132,6 +131,7 @@ powershell -ExecutionPolicy Bypass -File Scripts/build.ps1 -SkipVersion
 
 - [QuickLook](https://github.com/QL-Win/QuickLook) by QL-Win
 - [libpag](https://github.com/Tencent/libpag) by Tencent
-- [SVGAPlayer-Web](https://github.com/svga/SVGAPlayer-Web) 与 [JSZip](https://github.com/Stuk/jszip)
+- [SVGAPlayer-Web](https://github.com/yyued/SVGAPlayer-Web) 与 [JSZip](https://github.com/Stuk/jszip)
+- [字节 AlphaPlayer](https://github.com/bytedance/AlphaPlayer)、[腾讯 VAP](https://github.com/Tencent/vap)、[YYEVA](https://github.com/yylive/YYEVA) —— Alpha Video 格式参考
 - [Galacean Effects](https://github.com/galacean/effects-runtime) by Galacean / Ant Group
 - License: [GPL-3.0](LICENSE)

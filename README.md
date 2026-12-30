@@ -15,13 +15,12 @@
 
 <p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
-A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG**, **SVGA**, **Alpha Video**, and **Galacean Effects** in one WebView2 panel. [Try MotionViewer online](https://yancongya.github.io/QuickLook.Plugin.MotionViewer/)
+A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG** ([libpag](https://github.com/Tencent/libpag)), **SVGA** ([SVGAPlayer-Web](https://github.com/yyued/SVGAPlayer-Web)), **Alpha Video** ([Tencent VAP](https://github.com/Tencent/vap) / [ByteDance AlphaPlayer](https://github.com/bytedance/AlphaPlayer) / [YYEVA](https://github.com/yylive/YYEVA)), and **Galacean Effects** ([effects-runtime](https://github.com/galacean/effects-runtime)) in one WebView2 panel. [Try MotionViewer online](https://yancongya.github.io/QuickLook.Plugin.MotionViewer/)
 
 ## Related repositories
 
 | Repository | Description |
 | --- | --- |
-| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | Workspace (meta) repository for the QuickLook plugin family: shared scripts and manifest |
 | [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | Development and release guidelines (Agent Skill) for the plugin family |
 | [QuickLook.Plugin.PagViewer](https://github.com/yancongya/QuickLook.Plugin.PagViewer) | PAG animation preview plugin |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA animation preview plugin |
@@ -132,6 +131,7 @@ See [CHANGELOG.md](CHANGELOG.md)
 
 - [QuickLook](https://github.com/QL-Win/QuickLook) by QL-Win
 - [libpag](https://github.com/Tencent/libpag) by Tencent
-- [SVGAPlayer-Web](https://github.com/svga/SVGAPlayer-Web) and [JSZip](https://github.com/Stuk/jszip)
+- [SVGAPlayer-Web](https://github.com/yyued/SVGAPlayer-Web) and [JSZip](https://github.com/Stuk/jszip)
+- [ByteDance AlphaPlayer](https://github.com/bytedance/AlphaPlayer), [Tencent VAP](https://github.com/Tencent/vap), and [YYEVA](https://github.com/yylive/YYEVA) — Alpha Video format references
 - [Galacean Effects](https://github.com/galacean/effects-runtime) by Galacean / Ant Group
 - License: [GPL-3.0](LICENSE)
