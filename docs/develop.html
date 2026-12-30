@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="guide.css"><title>MotionViewer · 开发文档</title><script defer src="reveal.js"></script></head>
+<body id="top"><header><div class="bar"><a class="brand" href="./"><img src="assets/mark.svg" alt="">MotionViewer</a><a class="guide-preview" style="margin-left:auto" href="./#preview" data-en="Try it">在线体验</a><a class="cta guide-download" href="./#download" data-en="Download">免费下载</a><button id="lang">EN</button></div></header><article>
+<a href="./" data-en="← Home">← 返回首页</a>
+<h1 data-en="One core, four modules">一个核心，四个格式模块</h1>
+<p data-en="MotionViewer is a QuickLook plugin for Windows. It shares the playback interface and format modules with the standalone plugins.">MotionViewer 是 Windows QuickLook 插件，与独立版共享播放界面和格式模块。</p>
+<h2 data-en="How a file opens">一个文件怎样打开</h2>
+<p data-en="QuickLook checks plugins in priority order. MotionViewer checks the extension, format settings and file contents. A matching module creates the preview. Otherwise QuickLook continues looking.">QuickLook 按优先级调用插件。MotionViewer 根据扩展名筛选候选模块，再检查接管设置和文件内容。匹配后由对应模块创建预览，否则交还 QuickLook 继续匹配。</p>
+<h2 data-en="Player architecture">播放器架构</h2>
+<p data-en="MotionShell manages WebView2, messaging, translations and export. The shared Web scripts build the controls and handle the timeline, volume and panel gestures.">MotionShell 管理 WebView2、消息通信、翻译与导出。共享 Web 脚本创建工具栏、时间轴和性能面板，处理音量、拖动和快捷键。</p>
+<p data-en="Each module owns detection and rendering. PAG uses libpag, SVGA uses its web decoder, Alpha Video uses WebGL compositing, and Galacean Effects loads scene resources.">各模块负责识别和渲染。PAG 使用 libpag，SVGA 使用 Web 解码器，Alpha Video 通过 WebGL 合成画面，Galacean Effects 负责加载场景资源。各仓通过 MotionModule.targets 声明参与构建的源码与资源。</p>
+<h2 data-en="Local build">本地构建</h2>
+<p data-en="From the full development workspace on Windows, use .NET Framework 4.6.2, the .NET SDK, Python and PowerShell. Run the following from the workspace root.">在 Windows 完整开发工作区中准备 .NET Framework 4.6.2 开发包、.NET SDK、Python 和 PowerShell。在总仓库根目录执行以下命令，构建五个本地插件包并检查产物。</p>
+<pre>powershell -ExecutionPolicy Bypass -File scripts/build-motion.ps1 -All
+python scripts/test-motion-packages.py</pre>
+<h2 data-en="Browser demo">浏览器体验版</h2>
+<p data-en="The demo loads bundled samples in the real players. Browser downloads and page-only settings replace the desktop host services. To refresh the demo from a local build, run the following command.">体验页加载内置样例，直接使用播放器运行时。浏览器下载和页面内设置由网页适配层提供。重新构建后，运行下面的命令同步体验资源。</p><pre>python MotionViewer/Scripts/sync-demo.py</pre>
+</article><footer class="siteEnd">
+<div class="wrap bottomGrid">
+<div class="identity"><a class="brand" href="./"><img src="assets/mark.svg" alt="">MotionViewer</a>
+<p data-en="Preview four animation formats in Windows Explorer with QuickLook.">在 Windows 资源管理器里，用 QuickLook 预览四种动效。</p></div>
+<div><strong data-en="Explore">产品体验</strong><a href="./#preview" data-en="Try the player">在线体验</a><a href="./#routing" data-en="Format settings">格式管理</a><a href="./#more" data-en="Standalone plugins">独立插件</a></div>
+<div><strong data-en="Guides">使用指南</strong><a href="./#download" data-en="Download & install">下载与安装</a><a href="./#faq" data-en="FAQ">常见问题</a><a href="develop.html" data-en="Developer guide">开发文档</a></div>
+<div><strong data-en="Resources">相关资源</strong><a href="https://github.com/QL-Win/QuickLook">QuickLook ↗</a><a href="https://github.com/QL-Win/QuickLook/releases" data-en="Get QuickLook ↗">获取 QuickLook ↗</a><a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 ↗</a></div>
+</div>
+<div class="wrap fine"><span data-en="An independent QuickLook plugin. Trademarks belong to their owners.">MotionViewer 是独立开发的 QuickLook 插件。相关品牌标识归各自权利人所有。</span><a href="#top" data-en="Back to top ↑">返回顶部 ↑</a></div>
+</footer>
+<script>const language=document.querySelector('#lang');function render(){const en=localStorage.mvLanguage==='en';document.documentElement.lang=en?'en':'zh-CN';language.textContent=en?'中':'EN';document.querySelectorAll('[data-en]').forEach(el=>{el.dataset.zh??=el.innerText;el.innerText=en?el.dataset.en:el.dataset.zh})}language.onclick=()=>{localStorage.mvLanguage=localStorage.mvLanguage==='en'?'zh':'en';render()};render()</script></body></html>

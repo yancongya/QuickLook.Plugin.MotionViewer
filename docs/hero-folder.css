@@ -1,0 +1,66 @@
+.hero:not(.playing){background:radial-gradient(ellipse 54% 52% at 50% 48%,#fff 15%,#eef7ff77 75%,transparent),linear-gradient(160deg,#fff,#dceeff 58%,#fafcff)}
+.hero .sky{inset:22% -5% 9%;opacity:.48;mask-image:radial-gradient(ellipse,#000 32%,transparent 72%)}
+#picker{display:flex;flex-direction:column;align-items:center;padding:0 0 20px;text-align:center}
+#picker h1{padding:0;font-size:clamp(44px,min(5.3vw,7.1svh),84px);letter-spacing:-.055em;margin:1.4svh 0 1svh;line-height:1.15}
+#picker .heroText p{margin:auto;font-size:clamp(15px,1.18vw,20px);line-height:1.65;color:#47617f}
+#picker .hint{margin:0;gap:16px}
+#picker .sampleKey{display:grid;place-items:center;width:54px;height:50px;border-radius:14px;background:linear-gradient(white,#ebf4ff);border:1px solid #c4dbfc;box-shadow:0 4px #bdd7fa,0 9px 18px #1d66bc18;color:#2669c5;transition:translate .2s}
+#picker .sampleKey svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#picker .sampleKey:hover{translate:0 -3px}
+#picker .sampleKey:active{translate:0 3px}
+#picker #space:before{display:none}
+#picker #space .keyface{animation:none;font-family:inherit;font-size:18px;width:190px;height:48px}
+#picker .files button[aria-pressed=true] .file:before{content:"✓";position:absolute;z-index:2;top:-5%;right:-4%;width:4.2cqw;aspect-ratio:1;display:grid;place-items:center;background:#0867ef;border:2px solid white;border-radius:50%;font:bold 2.5cqw/1 Arial;color:white;box-shadow:0 3px 10px #1258ad33}
+#picker .files button[aria-pressed=true]{z-index:3}
+
+.sampleFolder{container-type:inline-size;position:relative;width:min(92vw,clamp(435px,calc(95svh - 295px),840px));margin:clamp(26px,4.2svh,60px) auto 0}
+#picker .files{display:flex;position:relative;align-items:start;justify-content:center;gap:1.6%;width:100%;aspect-ratio:1.48;margin:0;isolation:isolate;padding-top:10%}
+#picker .files:before,#picker .files:after{content:"";position:absolute;pointer-events:none}
+#picker .files:before{inset:30% 10% 3%;border-radius:4cqw;background:linear-gradient(160deg,#56adff,#0048ce 53%);box-shadow:inset 0 3px 3px #aff6ff,0 5cqw 6cqw -2cqw #155acc55;transform:perspective(850px) rotateX(-9deg);z-index:-1}
+#picker .files:after{inset:auto 6% 1%;aspect-ratio:560/226;background:url(assets/folder-face.svg) center/contain no-repeat;filter:drop-shadow(0 1cqw 1.4cqw #0750db33);z-index:6}
+#picker .files button{width:21%;flex:none;translate:0 var(--offset,0)}
+#picker .files button:is(:first-child,:last-child){--offset:6%}
+
+#picker .files button{transition:none}
+#picker .files button[aria-pressed=true]:after{display:none}
+#picker .files b{display:none}
+#picker .file img{top:22%}
+#picker .file small{bottom:23%;font-size:2.25cqw}
+#picker .files button .file{pointer-events:auto;animation:none;transform:rotate(var(--turn));transition:transform .32s cubic-bezier(.2,.8,.26,1.12),filter .28s}
+#picker .files button.near .file{transform:translate(calc(var(--side)*8%),-7%) scale(1.045) rotate(calc(var(--turn)*.7))}
+#picker .files button.raised{z-index:4}
+#picker .files button.raised .file{transform:translateY(-26%) scale(1.19);filter:drop-shadow(0 2cqw 2cqw #0962e849)}
+#picker .files button[aria-pressed=true] .file{filter:drop-shadow(1.6px 0 #1675ff) drop-shadow(-1.6px 0 #1675ff) drop-shadow(0 -1.6px #1675ff) drop-shadow(0 1.3cqw 1cqw #0869ee44)}
+#picker #summary{width:94%;max-width:none;margin:clamp(15px,2.4svh,30px) auto clamp(16px,2.2svh,30px);font-size:15px;min-height:24px}
+@media(max-height:800px){
+ #picker .keyface{height:42px;width:178px;font-size:18px}
+ #picker .hint{margin:0}
+ #picker .down{display:none}
+}
+@media(max-width:720px){
+ #picker .hint{gap:10px}
+ #picker .sampleKey{width:42px;height:41px}
+ #picker #space .keyface{width:154px;height:40px;font-size:16px}
+ #picker h1{font-size:clamp(26px,8.3vw,49px);margin:16px auto}
+ #picker .heroText p{font-size:14px;width:90%;max-width:420px}
+ .sampleFolder{margin-top:38px}
+ #picker #summary{font-size:13px;min-height:40px;margin:22px auto 12px}
+}
+#space .touchLabel{display:none}
+@media(pointer:coarse){
+ #space .keyboardLabel,#space svg{display:none}
+ #space .touchLabel{display:inline;font-size:17px}
+}
+
+#picker #space{transition:translate .15s ease-out,box-shadow .15s}
+#picker #space:is(:active,.pressed){translate:0 6px;box-shadow:0 2px 5px #1262db33;transition-duration:.07s}
+#picker #space:is(:active,.pressed) .keyface{filter:brightness(.87);box-shadow:inset 0 3px 7px #00379655}
+/* Keep keyboard focus on the moving paper, not the rectangular hit area. */
+#picker .files button:focus-visible{outline:none}
+#picker .files button:focus-visible:not([aria-pressed=true]) .file{
+ filter:drop-shadow(0 0 3px #0867ef) drop-shadow(0 1cqw 1.4cqw #0962e838)
+}
+#picker .files button:focus-visible:not([aria-pressed=true]) small{text-decoration:underline;text-underline-offset:3px}
+@media(forced-colors:active){
+ #picker .files button:focus-visible small{outline:2px solid Highlight}
+}

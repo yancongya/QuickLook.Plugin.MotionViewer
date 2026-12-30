@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html data-player="alpha">
+<head><meta charset="utf-8"><script src="../bridge.js"></script>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="motion-ui.css">
+<style>
+        :root {
+            --bg: #202020;
+            --fg: #cccccc;
+            --fg-alt: #888888;
+            --accent: #e0e0e0;
+            --control-bg: rgba(30,30,30,0.92);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            background: var(--bg); font-family: 'Segoe UI', sans-serif;
+            user-select: none;
+        }
+
+        /* Background layer */
+
+        /* Stage：合成画布 + 源 video 都在此层 */
+        #canvasWrap {
+            width: 100%; height: 100%;
+            position: relative; z-index: 1;
+            transform-origin: center center;
+            overflow: hidden;
+        }
+        #srcVideo, #glCanvas {
+            position: absolute; inset: 0;
+            width: 100%; height: 100%;
+            object-fit: contain; background: transparent;
+        }
+        #srcVideo { visibility: hidden; }
+        /* 普通视频模式：直接显示源画面，合成画布让位 */
+        #canvasWrap.plain #srcVideo { visibility: visible; }
+        #canvasWrap.plain #glCanvas { visibility: hidden; }
+
+        /* Zoom level indicator */
+
+        /* Top-right toolbar */
+
+        #topBar .btn.pinned {
+            background: rgba(255,255,255,0.16);
+            color: #ffffff;
+            box-shadow: inset 0 -2px 0 var(--accent);
+        }
+
+        /* Unified Info & Performance overlay (bottom-right, transparent panel, resizable from top-left) */
+        #perfOverlay {
+            position: absolute; bottom: 42px; right: 12px;
+            width: 280px; min-width: 232px; max-width: 420px;
+            min-height: 200px; max-height: calc(100% - 82px);
+            background: rgba(16, 16, 16, 0.16);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 6px; padding: 8px 10px;
+            color: #f4f4f4; font-size: 10px;
+            font-family: 'Segoe UI', sans-serif;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.85);
+            z-index: 18; display: none;
+            flex-direction: column; overflow: hidden;
+            transition: background 0.18s ease;
+        }
+        #perfOverlay:hover, #perfOverlay.interacting { background: rgba(16,16,16,0.44); }
+
+        .perf-resize {
+            position: absolute; z-index: 3;
+        }
+        .perf-resize-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; opacity: 0.45; }
+        .perf-resize-nw::before {
+            content: ''; position: absolute; top: 3px; left: 3px;
+            width: 6px; height: 6px;
+            border-top: 2px solid rgba(255,255,255,0.75);
+            border-left: 2px solid rgba(255,255,255,0.75);
+            border-top-left-radius: 1px;
+        }
+        #perfOverlay:hover .perf-resize-nw { opacity: 1; }
+        .perf-resize-w { top: 12px; bottom: 0; left: 0; width: 6px; cursor: ew-resize; }
+        .perf-resize-n { left: 12px; right: 28px; top: 0; height: 6px; cursor: ns-resize; }
+
+        .perf-head {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 5px; cursor: grab; color: #d8d8d8;
+            font-size: 10px; font-weight: 600; flex-shrink: 0;
+            padding-left: 6px; gap: 6px;
+        }
+        .perf-head:active { cursor: grabbing; }
+        .perf-dot {
+            display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+            background: #66bb6a; margin-right: 5px; vertical-align: middle;
+            box-shadow: 0 0 4px rgba(102,187,106,0.7); flex-shrink: 0;
+        }
+        .perf-dot.warn { background: #e0b040; box-shadow: 0 0 4px rgba(224,176,64,0.6); }
+        .perf-dot.bad { background: #E00F42; box-shadow: 0 0 4px rgba(224,15,66,0.7); }
+        .perf-dot.idle { background: #888888; box-shadow: none; }
+        .perf-title {
+            font-weight: 600; font-size: 10px; color: #f0f0f0;
+            flex: 1; white-space: nowrap;
+        }
+        #perfFrameLabel { font-family: 'Consolas', 'Segoe UI', monospace; font-size: 9.5px; color: #d8d8d8; white-space: nowrap; }
+        .perf-copy-btn {
+            background: transparent; border: none; color: rgba(255,255,255,0.55);
+            width: 20px; height: 20px; border-radius: 3px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.12s, color 0.12s;
+        }
+        .perf-copy-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+        .perf-copy-btn .icon { font-size: 10px; }
+
+        .perf-meta-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 4px 8px; margin-bottom: 6px;
+            padding: 2px 2px 6px 2px; border-bottom: 1px solid rgba(255,255,255,0.18);
+            flex-shrink: 0;
+        }
+
+        .pm-v { font-size: 11px; font-weight: 600; color: #ffffff; font-family: 'Consolas', 'Segoe UI', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .perf-row {
+            display: grid; grid-template-columns: 46px 1fr 1fr 1fr;
+            gap: 2px; line-height: 1.45; flex-shrink: 0;
+            font-family: 'Consolas', 'Segoe UI', monospace;
+            font-size: 9.5px;
+        }
+        .perf-row .p-name { color: #d0d0d0; font-family: 'Segoe UI', sans-serif; }
+
+        /* Color picker popup */
+        #colorPicker {
+            position: absolute; top: 36px; right: 8px;
+            background: var(--control-bg);
+            padding: 8px; border-radius: 4px;
+            display: none; z-index: 28;
+            flex-direction: column; gap: 6px;
+        }
+
+        /* Dropdown menus (mode / alpha side) */
+        .dropMenu {
+            position: absolute; top: 36px; right: 8px;
+            min-width: 138px;
+            background: var(--control-bg);
+            padding: 4px 0; border-radius: 4px;
+            display: none; z-index: 28;
+        }
+        .dropMenu.show { display: block; }
+        .dropMenu .mode-head {
+            padding: 6px 10px 2px;
+            color: var(--fg-alt); font-size: 11px; opacity: 0.8;
+            user-select: none; white-space: nowrap;
+        }
+        .dropMenu .mode-item {
+            display: flex; align-items: center;
+            padding: 6px 10px; cursor: pointer;
+            color: var(--fg); font-size: 12px; white-space: nowrap;
+        }
+        .dropMenu .mode-item:hover { background: rgba(255,255,255,0.1); }
+        .dropMenu .mode-item .mi-check {
+            margin-left: auto; padding-left: 12px;
+            font-size: 12px; visibility: hidden;
+        }
+        .dropMenu .mode-item.checked .mi-check { visibility: visible; }
+        .dropMenu .mode-item.disabled { opacity: 0.4; cursor: default; }
+        .dropMenu .mode-item.disabled:hover { background: transparent; }
+
+        /* Control bar */
+
+        .btn.pinned {
+            background: rgba(255,255,255,0.16);
+            color: #ffffff;
+            box-shadow: inset 0 -2px 0 var(--accent);
+        }
+        #btnSpeed {
+            width: auto; min-width: 34px; padding: 0 6px;
+            font-size: 11px; font-weight: 500;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Progress bar */
+
+        #time {
+            color: var(--fg); font-size: 11px;
+            font-family: 'Segoe UI', sans-serif;
+            min-width: 90px; text-align: center;
+            flex-shrink: 0; white-space: nowrap;
+        }
+
+        /* Volume slider */
+
+        #status {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--fg-alt); font-size: 13px; z-index: 2;
+        }
+
+        /* Toast notification */
+
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="bgLayer" class="default"></div>
+        <div id="canvasWrap">
+            <video id="srcVideo" crossorigin="anonymous" muted playsinline></video>
+        </div>
+        <div id="zoomInfo"></div>
+        <div id="toast"></div>
+
+        <!-- Top-right toolbar -->
+        <div id="topBar"><button class="btn" id="btnFlip" title="切换拼接方式">
+                <span class="icon">&#xE8AB;</span>
+            </button>
+<button class="btn" id="btnMode" title="预览模式">
+                <span class="icon">&#xE70D;</span>
+            </button></div>
+        <div id="modeMenu" class="dropMenu">
+            <div class="mode-item" data-mode="auto"><span class="mi-label">自动</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-mode="alpha"><span class="mi-label">透明合成</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-mode="alphaOnly"><span class="mi-label">仅 Alpha 遮罩</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-mode="video"><span class="mi-label">普通视频</span><span class="mi-check">&#xE73E;</span></div>
+        </div>
+        <div id="sideMenu" class="dropMenu">
+            <div class="mode-head mi-label">Alpha 位置</div>
+            <div class="mode-item" data-side="auto"><span class="mi-label">自动识别</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-head mi-label">半幅拼接</div>
+            <div class="mode-item" data-side="left"><span class="mi-label">左</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-side="right"><span class="mi-label">右</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-side="top"><span class="mi-label">上</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-side="bottom"><span class="mi-label">下</span><span class="mi-check">&#xE73E;</span></div>
+            <div class="mode-item" data-side="nextvap"><span class="mi-label">下一个四分幅候选</span><span class="mi-check">&#xE73E;</span></div>
+        </div>
+
+        <!-- Unified bottom-right Info & Performance overlay -->
+        <div id="perfOverlay" data-metrics="Fps Render Upload Interval"></div>
+
+        <div id="colorPicker">
+            <div class="colorSwatches">
+            </div>
+        </div>
+
+        <div id="controls"><button class="btn" id="btnSpeed" title="倍速">1x</button></div>
+        <div id="volumeLayer"></div>
+        <div id="status">加载中...</div>
+    </div>
+
+    <!-- Shared compatible performance panel engine -->
+    <script src="motion-layout.js" data-features="centerPlay muted compactHeader"></script>
+    <script src="motion-ui.js"></script>
+    <script src="motion-interactions.js"></script>
+<script src="perf-profiler.js"></script>
+    <script>
+    (function() {
+        // --- i18n: read from C# Translations.config ---
+        var _defaultT = {
+            'BTN_PlayPause': {zh:'播放 / 暂停 (Space)',en:'Play / Pause (Space)'},
+            'BTN_PrevFrame': {zh:'上一帧 (←)',en:'Previous frame (←)'},
+            'BTN_NextFrame': {zh:'下一帧 (→)',en:'Next frame (→)'},
+            'BTN_Loop': {zh:'循环',en:'Loop'},
+            'BTN_Volume': {zh:'音量',en:'Volume'},
+            'BTN_Meta': {zh:'信息与性能',en:'Info & Performance'},
+            'BTN_Flip': {zh:'切换拼接方式（点击轮换，长按展开列表）',en:'Change packing (click to cycle, hold for list)'},
+            'BTN_Mode': {zh:'切换预览模式（点击轮换，长按展开列表）',en:'Preview mode (click to cycle, hold for list)'},
+            'BTN_Save': {zh:'保存当前帧为 PNG (Ctrl+C 复制)',en:'Save current frame as PNG (Ctrl+C copy)'},
+            'BTN_CopyMeta': {zh:'复制信息摘要',en:'Copy summary'},
+            'BTN_Background': {zh:'切换背景',en:'Background'},
+            'BG_Default': {zh:'默认',en:'Default'},
+            'BG_Checker': {zh:'棋盘格',en:'Checkerboard'},
+            'BG_White': {zh:'白色',en:'White'},
+            'BG_Black': {zh:'黑色',en:'Black'},
+            'BG_Custom': {zh:'自定义颜色',en:'Custom color'},
+            'STATUS_Loading': {zh:'加载中...',en:'Loading...'},
+            'STATUS_Decoding': {zh:'解码中...',en:'Decoding...'},
+            'STATUS_Playing': {zh:'',en:''},
+            'STATUS_Error': {zh:'错误',en:'Error'},
+            'META_Display': {zh:'显示尺寸',en:'Display'},
+            'META_Source': {zh:'源视频',en:'Source'},
+            'META_FileSize': {zh:'文件大小',en:'File size'},
+            'META_Layout': {zh:'拼接方式',en:'Layout'},
+            'META_AlphaSide': {zh:'Alpha 位置',en:'Alpha side'},
+            'META_Duration': {zh:'时长',en:'Duration'},
+            'META_Mode': {zh:'预览模式',en:'Mode'},
+            'META_Confidence': {zh:'自检',en:'Self-check'},
+            'META_Vapx': {zh:'VAPX 融合',en:'VAPX'},
+            'MODE_Auto': {zh:'自动',en:'Auto'},
+            'MODE_Alpha': {zh:'透明合成',en:'Alpha'},
+            'MODE_AlphaOnly': {zh:'仅 Alpha 遮罩',en:'Alpha mask only'},
+            'MODE_Video': {zh:'普通视频',en:'Plain video'},
+            'PACK_Half': {zh:'半幅拼接',en:'Half'},
+            'PACK_Vap': {zh:'四分幅拼接',en:'Quarter mask'},
+            'PACK_Vapc': {zh:'VAP 元数据',en:'VAP metadata'},
+            'AUTO_Confirmed': {zh:'已确认拼接',en:'Split confirmed'},
+            'AUTO_Metadata': {zh:'vapc 元数据（官方对位）',en:'vapc metadata (official)'},
+            'AUTO_NotSplit': {zh:'不像拼接素材，已切普通视频',en:'Not split, plain video'},
+            'AUTO_Failed': {zh:'未能判定，保持当前',en:'Inconclusive'},
+            'AUTO_Skipped': {zh:'未判定（手动指定）',en:'Not checked'},
+            'SIDE_Left': {zh:'左',en:'Left'},
+            'SIDE_Right': {zh:'右',en:'Right'},
+            'SIDE_Top': {zh:'上',en:'Top'},
+            'SIDE_Bottom': {zh:'下',en:'Bottom'},
+            'SIDE_Auto': {zh:'自动识别',en:'Auto detect'},
+            'SIDE_NextVap': {zh:'下一个四分幅候选',en:'Next quarter-mask candidate'},
+            'TOAST_Saved': {zh:'已保存 PNG',en:'Saved PNG'},
+            'TOAST_Copied': {zh:'已复制',en:'Copied'},
+            'TOAST_SaveFailed': {zh:'保存失败',en:'Save failed'},
+            'OPT_Speed': {zh:'倍速',en:'Speed'},
+            'PERF_Title': {zh:'信息与性能',en:'Info & Performance'},
+            'PERF_FPS': {zh:'帧率',en:'FPS'},
+            'PERF_FrameTime': {zh:'帧耗时',en:'Frame Time'},
+            'PERF_Render': {zh:'渲染',en:'Render'},
+            'PERF_Upload': {zh:'上传',en:'Upload'},
+            'PERF_Interval': {zh:'帧间隔',en:'Frame Interval'},
+            'PERF_Warn': {zh:'超出帧预算',en:'Over frame budget'},
+            'PERF_Avg': {zh:'平均',en:'AVG'},
+            'PERF_Min': {zh:'最低',en:'MIN'},
+            'PERF_Max': {zh:'最高',en:'MAX'},
+            'PERF_Budget': {zh:'预算',en:'Budget'}
+        };
+        var lang = (navigator.language || 'zh').startsWith('zh') ? 'zh' : 'en';
+        var _t = _defaultT;
+        function T(key) { var v = _t[key]; return v ? (v[lang] || v.zh || '') : key; }
+
+        var statusEl = document.getElementById('status');
+        var stage = document.getElementById('canvasWrap');
+        var srcVideo = document.getElementById('srcVideo');
+        var bgLayer = document.getElementById('bgLayer');
+        var controls = document.getElementById('controls');
+        var topBar = document.getElementById('topBar');
+        var btnPrevFrame = document.getElementById('btnPrevFrame');
+        var btnPlay = document.getElementById('btnPlayPause');
+        var btnNextFrame = document.getElementById('btnNextFrame');
+        var btnLoop = document.getElementById('btnLoop');
+        var btnSpeed = document.getElementById('btnSpeed');
+        var btnMute = document.getElementById('btnMute');
+        var btnBg = document.getElementById('btnBg');
+        var btnMeta = document.getElementById('btnMeta');
+        var btnFlip = document.getElementById('btnFlip');
+        var btnMode = document.getElementById('btnMode');
+        var btnSave = document.getElementById('btnSave');
+        var modeMenu = document.getElementById('modeMenu');
+        var modeMenuOpen = false;
+        var MODE_KEYS = ['MODE_Auto', 'MODE_Alpha', 'MODE_AlphaOnly', 'MODE_Video'];
+        var sideMenu = document.getElementById('sideMenu');
+        var sideMenuOpen = false;
+        var SIDE_KEYS = ['META_AlphaSide', 'SIDE_Auto', 'PACK_Half',
+                         'SIDE_Left', 'SIDE_Right', 'SIDE_Top', 'SIDE_Bottom', 'SIDE_NextVap'];
+        var perfOverlay = document.getElementById('perfOverlay');
+        var perfDot = document.getElementById('perfDot');
+        var perfTitle = document.getElementById('perfTitle');
+        var btnCopyMeta = document.getElementById('btnCopyMeta');
+        var perfMetaGrid = document.getElementById('perfMetaGrid');
+        var perfChart = document.getElementById('perfChart');
+        var perfFrameLabel = document.getElementById('perfFrameLabel');
+        var pFpsLabel = document.getElementById('pFpsLabel');
+        var pRenderLabel = document.getElementById('pRenderLabel');
+        var pUploadLabel = document.getElementById('pUploadLabel');
+        var pIntervalLabel = document.getElementById('pIntervalLabel');
+        var colorPicker = document.getElementById('colorPicker');
+        var customColor = document.getElementById('customColor');
+        var volumeLayer = document.getElementById('volumeLayer');
+        var volumeSlider = document.getElementById('volumeSlider');
+        var progressFill = document.getElementById('progressFill');
+        var timeEl = document.getElementById('time');
+        var toastEl = document.getElementById('toast');
+
+        var compositor = null, blobUrl = null;
+        var isPlaying = false, isLooping = true, isDragging = false;
+        var duration = 0, fileSize = 0, isVapx = false;
+        var rawW = 0, rawH = 0;          // 探测到的 tkhd 尺寸，仅信息展示
+        var vw = 0, vh = 0;              // 实际解码帧尺寸
+        // auto = 由像素自检决定合成/退回普通视频；alpha / alphaOnly / video = 用户锁定
+        var viewMode = 'auto', autoResolved = 'alpha', packingAuto = true, autoChecked = false, autoNote = '';
+        // 当前生效的拼接方案
+        var candidates = [], current = null, lastScores = null;
+        // 宿主下发的 vapc 元数据（腾讯 VAP 官方对位坐标，已归一化）；非 null 时跳过像素自检
+        var hostVapc = null;
+        var SPEEDS = [0.5, 1, 1.5, 2];
+        var speedIdx = 1;
+
+        window.applyI18n = function() {
+            lang = window.__lang || lang;
+            _t = Object.assign({}, _defaultT, window.__translations || {});
+            btnPrevFrame.title = T('BTN_PrevFrame');
+            btnPlay.title = T('BTN_PlayPause');
+            btnNextFrame.title = T('BTN_NextFrame');
+            btnLoop.title = T('BTN_Loop');
+            btnSpeed.title = T('OPT_Speed') + ' (' + SPEEDS[speedIdx] + 'x)';
+            btnMute.title = T('BTN_Volume');
+            btnMeta.title = T('BTN_Meta');
+            btnFlip.title = T('BTN_Flip');
+            btnMode.title = T('BTN_Mode');
+            btnSave.title = T('BTN_Save');
+            btnCopyMeta.title = T('BTN_CopyMeta');
+            perfTitle.textContent = T('PERF_Title');
+            pFpsLabel.textContent = T('PERF_FPS');
+            pRenderLabel.textContent = T('PERF_Render');
+            pUploadLabel.textContent = T('PERF_Upload');
+            pIntervalLabel.textContent = T('PERF_Interval');
+            var mi = modeMenu.querySelectorAll('.mode-item');
+            for (var i = 0; i < mi.length; i++)
+                mi[i].querySelector('.mi-label').textContent = T(MODE_KEYS[i]);
+            var si = sideMenu.querySelectorAll('.mi-label');
+            for (var j = 0; j < si.length; j++)
+                si[j].textContent = T(SIDE_KEYS[j]);
+            btnBg.title = T('BTN_Background');
+            document.querySelector('.swatch[data-bg="default"]').title = T('BG_Default');
+            document.querySelector('.swatch[data-bg="checker"]').title = T('BG_Checker');
+            document.querySelector('.swatch[data-bg="white"]').title = T('BG_White');
+            document.querySelector('.swatch[data-bg="black"]').title = T('BG_Black');
+            customColor.title = T('BG_Custom');
+            statusEl.textContent = T('STATUS_Loading');
+            updateModeBtn();
+            updateInfo();
+            if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+        };
+        applyI18n();
+
+        // 默认约定 Alpha 素材无声：初始静音
+        var volume = 0;
+        var isMuted = true;
+
+
+        // --- Toast ---
+        function showToast(message) { MotionUI.toast(message); }
+
+        // --- 拼接方案：两块「源矩形」，帧归一化 [x, y, w, h] ---
+        // half：长边切两半，两半同尺寸（字节 AlphaPlayer / 传统 RGB+Alpha）
+        // vap ：主区占一半，遮罩占另一半里的一个四分块（恒为主区 1/2 分辨率）
+        var QUAD_KEYS = ['tl', 'tr', 'bl', 'br'];
+        var QUAD_LABEL = {
+            tl: ['左上', 'Top-left'], tr: ['右上', 'Top-right'],
+            bl: ['左下', 'Bottom-left'], br: ['右下', 'Bottom-right']
+        };
+        var HALF_LABEL = { left: 'SIDE_Left', right: 'SIDE_Right', top: 'SIDE_Top', bottom: 'SIDE_Bottom' };
+
+        // 每块候选记两份位置：rgbKey = 画面所在半区，maskKey = 遮罩所在半区
+        function halves(split) {
+            return split === 'lr'
+                ? [{ rgb: [0, 0, 0.5, 1], alpha: [0.5, 0, 0.5, 1], rgbKey: 'left', maskKey: 'right' },
+                   { rgb: [0.5, 0, 0.5, 1], alpha: [0, 0, 0.5, 1], rgbKey: 'right', maskKey: 'left' }]
+                : [{ rgb: [0, 0, 1, 0.5], alpha: [0, 0.5, 1, 0.5], rgbKey: 'top', maskKey: 'bottom' },
+                   { rgb: [0, 0.5, 1, 0.5], alpha: [0, 0, 1, 0.5], rgbKey: 'bottom', maskKey: 'top' }];
+        }
+
+        // split 线是竖向（lr）还是横向（tb）
+        // 主区占一个半区，遮罩占另一半里的一个四分块（恒为主区 1/2 分辨率）
+        function vapCandidates(split) {
+            var out = [];
+            var pairs = split === 'lr'
+                ? [{ rgb: [0, 0, 0.5, 1], other: [0.5, 0, 0.5, 1], rgbKey: 'left', maskHalf: 'right' },
+                   { rgb: [0.5, 0, 0.5, 1], other: [0, 0, 0.5, 1], rgbKey: 'right', maskHalf: 'left' }]
+                : [{ rgb: [0, 0, 1, 0.5], other: [0, 0.5, 1, 0.5], rgbKey: 'top', maskHalf: 'bottom' },
+                   { rgb: [0, 0.5, 1, 0.5], other: [0, 0, 1, 0.5], rgbKey: 'bottom', maskHalf: 'top' }];
+            for (var m = 0; m < pairs.length; m++) {
+                var o = pairs[m].other;
+                for (var i = 0; i < QUAD_KEYS.length; i++) {
+                    var q = QUAD_KEYS[i];
+                    var qx = o[0] + (q === 'tr' || q === 'br' ? o[2] / 2 : 0);
+                    var qy = o[1] + (q === 'bl' || q === 'br' ? o[3] / 2 : 0);
+                    out.push({
+                        pack: 'vap', split: split,
+                        main: pairs[m].rgbKey, maskHalf: pairs[m].maskHalf, quad: q,
+                        rgb: pairs[m].rgb, alpha: [qx, qy, o[2] / 2, o[3] / 2]
+                    });
+                }
+            }
+            return out;
+        }
+
+        function halfCandidates(split) {
+            return halves(split).map(function(h) {
+                return {
+                    pack: 'half', split: split,
+                    main: h.rgbKey, maskHalf: h.maskKey, quad: null,
+                    rgb: h.rgb, alpha: h.alpha
+                };
+            });
+        }
+
+        // 两种切分方向都试：真实素材常见「主体只占画布一角 + 大块黑边」，
+        // 只按长边切会漏掉（例：750x814 的 VAP 其实是左右半 + 上下黑边）
+        function buildCandidates() {
+            if (vw === 0 || vh === 0) return [];
+            var out = [];
+            out = out.concat(halfCandidates('lr'), halfCandidates('tb'));
+            out = out.concat(vapCandidates('lr'), vapCandidates('tb'));
+            for (var i = 0; i < out.length; i++)
+                out[i].weight = out[i].pack === 'half' ? 1 : 0.98;
+            return out;
+        }
+
+        function packLabel(c) {
+            if (!c) return '-';
+            if (c.pack === 'vapc') return T('PACK_Vapc');
+            return c.pack === 'half' ? T('PACK_Half') : T('PACK_Vap');
+        }
+        function sideLabel(c) {
+            if (!c || c.pack === 'vapc') return '-';   // vapc 对位由元数据决定，无「Alpha 在哪半区」概念
+            var base = T(HALF_LABEL[c.maskHalf]);
+            if (c.pack === 'half' || !c.quad) return base;
+            var q = QUAD_LABEL[c.quad];
+            return base + (lang === 'zh' ? '·' + q[0] : ' · ' + q[1]);
+        }
+        function splitLabel(c) {
+            if (!c || !c.split) return '-';
+            return c.split === 'lr' ? T('SIDE_Left') + '/' + T('SIDE_Right')
+                                    : T('SIDE_Top') + '/' + T('SIDE_Bottom');
+        }
+
+        // --- Unified Info & Performance Overlay ---
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '-';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+        function visibleSize() {
+            if (!current || !current.outRect) return '-';
+            return current.outRect[0] + '\u00d7' + current.outRect[1];
+        }
+        function displaySize() { return visibleSize(); }
+        function modeLabel() {
+            return viewMode === 'auto' ? T('MODE_Auto')
+                 : viewMode === 'alphaOnly' ? T('MODE_AlphaOnly')
+                 : viewMode === 'video' ? T('MODE_Video') : T('MODE_Alpha');
+        }
+        function updateMetaPanel() {
+            var dur = duration ? duration.toFixed(2) + 's' : '-';
+            var srcDim = rawW ? Math.round(rawW) + '\u00d7' + Math.round(rawH) : (vw ? vw + '\u00d7' + vh : '-');
+            var layoutText = packLabel(current) + ' · ' + splitLabel(current);
+            if (isVapx) layoutText += ' (VAPX)';
+            var rows = [
+                [T('META_Duration'), dur],
+                [T('META_Display'), displaySize()],
+                [T('META_Source'), srcDim],
+                [T('META_FileSize'), formatBytes(fileSize)],
+                [T('META_Layout'), layoutText],
+                [T('META_AlphaSide'), sideLabel(current)],
+                [T('META_Mode'), modeLabel()],
+                [T('META_Confidence'), autoChecked ? (autoNote || T('AUTO_Confirmed')) : T('AUTO_Skipped')]
+            ];
+            var html = '';
+            for (var i = 0; i < rows.length; i++) {
+                html += '<div class="pm-cell"><span class="pm-k">' + rows[i][0] + '</span><span class="pm-v">' + rows[i][1] + '</span></div>';
+            }
+            html += '<div class="pm-sub"><span>' + T('META_Vapx') + ': ' + (isVapx ? '\u2713' : '-') + '</span>' +
+                    '<span>' + T('OPT_Speed') + ': ' + SPEEDS[speedIdx] + 'x</span></div>';
+            perfMetaGrid.innerHTML = html;
+        }
+
+        // --- Performance profiler (shared engine aligned with PagViewer v1.3.4) ---
+        var PERF_FPS_SAMPLES = 64;
+        var PERF_RENDER_COLOR = '#0096D8';
+        var PERF_UPLOAD_COLOR = '#74AD59';
+        var PERF_INTERVAL_COLOR = '#DDB259';
+        var perfFpsSamples = [];
+        var perfIntervalSamples = [];
+        var currentFps = 0;
+        var perfLastIntervalMs = 0;
+        var perfProfiler = new PerfProfiler({
+            canvas: perfChart,
+            series: [
+                { key: 'i', color: PERF_UPLOAD_COLOR },
+                { key: 'r', color: PERF_RENDER_COLOR }
+            ],
+            totalFrames: 0,
+            budget: function(isFirst) { return isFirst ? 33334 : 16667; }
+        });
+
+        function updatePerfFrameLabel() {
+            if (!perfFrameLabel) return;
+            perfFrameLabel.textContent = (srcVideo.currentTime || 0).toFixed(2) + 's / ' + (duration || 0).toFixed(2) + 's';
+        }
+
+        function resetPerfStats() {
+            perfProfiler.reset(0);
+            perfFpsSamples = [];
+            perfIntervalSamples = [];
+            currentFps = 0;
+            perfLastIntervalMs = 0;
+            perfDot.className = 'perf-dot idle';
+            document.getElementById('pFpsCur').textContent = '0';
+            document.getElementById('pFpsAvg').textContent = T('PERF_Avg') + ' 0';
+            document.getElementById('pFpsMin').textContent = T('PERF_Min') + ' 0';
+            document.getElementById('pRenderCur').textContent = '0 μs';
+            document.getElementById('pRenderAvg').textContent = T('PERF_Avg') + ' 0';
+            document.getElementById('pRenderMax').textContent = T('PERF_Max') + ' 0';
+            document.getElementById('pUploadCur').textContent = '0 μs';
+            document.getElementById('pUploadAvg').textContent = T('PERF_Avg') + ' 0';
+            document.getElementById('pUploadMax').textContent = T('PERF_Max') + ' 0';
+            document.getElementById('pIntervalCur').textContent = '0 ms';
+            document.getElementById('pIntervalAvg').textContent = T('PERF_Avg') + ' 0';
+            document.getElementById('pIntervalMax').textContent = T('PERF_Max') + ' 0';
+            updatePerfFrameLabel();
+            drawPerfChart();
+        }
+
+        // stats: { intervalMs, mediaTime, uploadUs, drawUs } emitted by alpha-compositor.js
+        function recordFrameStat(stat) {
+            if (!stat) return;
+            var drawUs = Math.max(0, Number(stat.drawUs) || 0);
+            var uploadUs = Math.max(0, Number(stat.uploadUs) || 0);
+            var intervalMs = Number(stat.intervalMs) || 0;
+            if (intervalMs > 0 && intervalMs < 1000) {
+                perfLastIntervalMs = intervalMs;
+                currentFps = Math.min(240, Math.round(1000 / intervalMs));
+                perfFpsSamples.push(currentFps);
+                if (perfFpsSamples.length > PERF_FPS_SAMPLES) perfFpsSamples.shift();
+                perfIntervalSamples.push(intervalMs);
+                if (perfIntervalSamples.length > PERF_FPS_SAMPLES) perfIntervalSamples.shift();
+            }
+            var t = Number(stat.mediaTime);
+            if (!isFinite(t)) t = srcVideo.currentTime || 0;
+            var dur = duration || 0;
+            if (!(dur > 0)) return;
+            var pos = Math.min(0.999999, Math.max(0, t / dur));
+            perfProfiler.recordAt('t' + Math.round(pos * 500000), pos, { r: drawUs, i: uploadUs });
+            updatePerfDisplay();
+        }
+
+        function drawPerfChart() {
+            if (perfProfiler) perfProfiler.draw();
+        }
+
+        function updatePerfDisplay() {
+            var stats = perfProfiler.getStats();
+            var rs = stats.series.r || { cur: 0, avg: 0, max: 0 };
+            var us = stats.series.i || { cur: 0, avg: 0, max: 0 };
+            var totalCur = (rs.cur || 0) + (us.cur || 0);
+            var lateWarn = totalCur > 16667;
+            if (!isPlaying && viewMode !== 'video') {
+                perfDot.className = 'perf-dot idle';
+            } else {
+                perfDot.className = lateWarn ? 'perf-dot bad' : 'perf-dot';
+            }
+            if (!perfOverlay.classList.contains('show')) return;
+
+            var fpsCurEl = document.getElementById('pFpsCur');
+            var fpsColor = currentFps >= 50 ? '#66bb6a' : (currentFps >= 30 ? '#ffca28' : '#ef5350');
+            fpsCurEl.textContent = currentFps;
+            fpsCurEl.style.color = fpsColor;
+            var sumFps = 0, minFps = 999, fn = perfFpsSamples.length;
+            for (var fi = 0; fi < fn; fi++) {
+                var fs = perfFpsSamples[fi];
+                sumFps += fs;
+                if (fs < minFps) minFps = fs;
+            }
+            document.getElementById('pFpsAvg').textContent = T('PERF_Avg') + ' ' + (fn ? Math.round(sumFps / fn) : 0);
+            document.getElementById('pFpsMin').textContent = T('PERF_Min') + ' ' + (fn ? minFps : 0);
+
+            document.getElementById('pRenderCur').textContent = Math.round(rs.cur) + ' μs';
+            document.getElementById('pRenderAvg').textContent = T('PERF_Avg') + ' ' + Math.round(rs.avg);
+            document.getElementById('pRenderMax').textContent = T('PERF_Max') + ' ' + Math.round(rs.max);
+            document.getElementById('pUploadCur').textContent = Math.round(us.cur) + ' μs';
+            document.getElementById('pUploadAvg').textContent = T('PERF_Avg') + ' ' + Math.round(us.avg);
+            document.getElementById('pUploadMax').textContent = T('PERF_Max') + ' ' + Math.round(us.max);
+
+            var sumInt = 0, maxInt = 0, inN = perfIntervalSamples.length;
+            for (var ii = 0; ii < inN; ii++) {
+                var iv = perfIntervalSamples[ii];
+                sumInt += iv;
+                if (iv > maxInt) maxInt = iv;
+            }
+            document.getElementById('pIntervalCur').textContent = perfLastIntervalMs.toFixed(1) + ' ms';
+            document.getElementById('pIntervalAvg').textContent = T('PERF_Avg') + ' ' + (inN ? (sumInt / inN).toFixed(1) : 0);
+            document.getElementById('pIntervalMax').textContent = T('PERF_Max') + ' ' + maxInt.toFixed(1);
+
+            if (perfProfiler.hoverCol < 0) updatePerfFrameLabel();
+            drawPerfChart();
+        }
+
+        perfChart.addEventListener('mousemove', function(e) {
+            if (!perfProfiler.hasSamples() || !(duration > 0)) return;
+            var rect = perfChart.getBoundingClientRect();
+            var col = perfProfiler.getColumnFromX(e.clientX, rect);
+            var info = perfProfiler.getColumnInfo(col);
+            if (info) {
+                perfProfiler.hoverCol = col;
+                perfFrameLabel.textContent = 'R ' + Math.round(info.values.r || 0) + ' · U ' + Math.round(info.values.i || 0) + ' μs' + (info.warn ? ' ⚠' : '');
+                perfFrameLabel.title = T('PERF_Warn');
+                perfProfiler.draw();
+            } else if (perfProfiler.hoverCol !== -1) {
+                perfProfiler.hoverCol = -1;
+                perfProfiler.draw();
+            }
+        });
+        perfChart.addEventListener('mouseleave', function() {
+            perfProfiler.hoverCol = -1;
+            if (perfFrameLabel) perfFrameLabel.title = '';
+            updatePerfFrameLabel();
+            perfProfiler.draw();
+        });
+
+        var perfDrag = {active:false}, perfResize = {mode:''};
+        MotionUI.bindPerfPanel(perfDrag, perfResize, () => perfOverlay.classList.contains('show'), drawPerfChart);
+
+        btnCopyMeta.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var lines = [
+                T('META_Display') + ': ' + displaySize(),
+                T('META_Source') + ': ' + (rawW ? Math.round(rawW) + 'x' + Math.round(rawH) : vw + 'x' + vh),
+                T('META_FileSize') + ': ' + formatBytes(fileSize),
+                T('META_Layout') + ': ' + packLabel(current) + ' / ' + splitLabel(current) + (isVapx ? ' (VAPX)' : ''),
+                T('META_AlphaSide') + ': ' + sideLabel(current),
+                T('META_Mode') + ': ' + modeLabel(),
+                T('META_Duration') + ': ' + (duration ? duration.toFixed(2) + 's' : '-'),
+                T('PERF_FPS') + ': ' + document.getElementById('pFpsAvg').textContent + ' | ' +
+                    T('PERF_Render') + ': ' + document.getElementById('pRenderAvg').textContent + ' μs | ' +
+                    T('PERF_Upload') + ': ' + document.getElementById('pUploadAvg').textContent + ' μs | ' +
+                    T('PERF_Interval') + ': ' + document.getElementById('pIntervalAvg').textContent + ' ms'
+            ];
+            var text = lines.join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function() { showToast(T('TOAST_Copied')); })
+                    .catch(function() { showToast(T('TOAST_SaveFailed')); });
+            }
+        });
+
+        var metaPinned = false;
+        function closeMetaPanel() {
+            if (!metaPinned) return;
+            metaPinned = false;
+            btnMeta.classList.remove('pinned');
+            perfOverlay.classList.remove('show');
+        }
+        function showPerfPanel() {
+            updateMetaPanel();
+            perfOverlay.classList.add('show');
+            // A paused video will not deliver another frame to populate the overlay.
+            updatePerfDisplay();
+        }
+        btnMeta.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var willOpen = !metaPinned;
+            if (willOpen) {
+                setModeMenu(false);
+                setSideMenu(false);
+                colorPicker.classList.remove('show');
+            }
+            metaPinned = willOpen;
+            btnMeta.classList.toggle('pinned', metaPinned);
+            if (metaPinned) {
+                showPerfPanel();
+            } else {
+                perfOverlay.classList.remove('show');
+            }
+        });
+        btnMeta.addEventListener('mouseenter', function() {
+            if (!metaPinned && !modeMenuOpen && !sideMenuOpen) {
+                showPerfPanel();
+            }
+        });
+        btnMeta.addEventListener('mouseleave', function() {
+            if (!metaPinned && !perfOverlay.matches(':hover')) {
+                perfOverlay.classList.remove('show');
+            }
+        });
+        perfOverlay.addEventListener('mouseleave', function() {
+            if (!metaPinned && !btnMeta.matches(':hover')) {
+                perfOverlay.classList.remove('show');
+            }
+        });
+
+        // --- 像素统计：判定某区域「像不像遮罩」/「像不像画面」，并给出非黑包围盒 ---
+        var GRAY_MAX = 14, COLOR_MIN = 24, BLACK_MIN = 10;
+
+        function measure(p, r, w, h) {
+            var x0 = Math.floor(r[0] * w), y0 = Math.floor(r[1] * h);
+            var x1 = Math.ceil((r[0] + r[2]) * w), y1 = Math.ceil((r[1] + r[3]) * h);
+            if (x1 <= x0 + 1 || y1 <= y0 + 1) return null;
+            var gray = 0, chromaSum = 0, sqSum = 0, n = 0, satMax = 0;
+            var lumaMin = 255, lumaMax = 0, lumaSum = 0;
+            var bx0 = x1, by0 = y1, bx1 = -1, by1 = -1;
+            for (var y = y0; y < y1; y++) {
+                for (var x = x0; x < x1; x++) {
+                    var i = (y * w + x) * 4;
+                    var cr = p[i], cg = p[i + 1], cb = p[i + 2];
+                    var mx = cr > cg ? (cr > cb ? cr : cb) : (cg > cb ? cg : cb);
+                    var mn = cr < cg ? (cr < cb ? cr : cb) : (cg < cb ? cg : cb);
+                    var diff = Math.max(Math.abs(cr - cg), Math.abs(cg - cb), Math.abs(cr - cb));
+                    if (diff <= GRAY_MAX) gray++;
+                    chromaSum += diff;
+                    var luma = (cr + cg + cb) / 3;
+                    sqSum += luma * luma; lumaSum += luma; n++;
+                    if (luma < lumaMin) lumaMin = luma;
+                    if (luma > lumaMax) lumaMax = luma;
+                    if (mx > satMax) satMax = mx;
+                    if (mx >= BLACK_MIN) {
+                        if (x < bx0) bx0 = x;
+                        if (x > bx1) bx1 = x;
+                        if (y < by0) by0 = y;
+                        if (y > by1) by1 = y;
+                    }
+                }
+            }
+            if (!n) return null;
+            var mean = lumaSum / n;
+            var bbox = bx1 < 0 ? null : [bx0 / w, by0 / h, (bx1 - bx0 + 1) / w, (by1 - by0 + 1) / h];
+            var rel = null;
+            if (bbox) {
+                var rw = x1 - x0, rh = y1 - y0;
+                rel = [(bx0 - x0) / rw, (by0 - y0) / rh, (bx1 - bx0 + 1) / rw, (by1 - by0 + 1) / rh];
+            }
+            return {
+                grayRatio: gray / n,
+                chroma: chromaSum / n,
+                satMax: satMax,
+                spread: lumaMax - lumaMin,
+                variance: Math.sqrt(Math.max(0, sqSum / n - mean * mean)),
+                bbox: bbox,
+                rel: rel
+            };
+        }
+
+        // 遮罩与画面是同一块逻辑区域的两个视图，所以判据是相对的：遮罩必须比画面更「灰」。
+        // 绝对阈值只用来排除纯黑/纯白的空块，否则整块黑边也会被当成遮罩。
+        function isAlphaLike(A, C) {
+            if (!A || !C) return false;
+            if (A.grayRatio < 0.9 || A.chroma > 12) return false;
+            if (!A.bbox) return false;
+            // 恒定纯色的 alpha（全不透明/全透明的常数遮罩）亮度跨度为 0，正常判据会漏掉。
+            // 但只要对侧确实是彩色画面就接受它；否则宁可漏判，也不把同色的黑边当成遮罩。
+            if (A.spread < 48 && C.chroma < GRAY_MAX + 4) return false;
+            return A.grayRatio >= C.grayRatio - 0.02 && A.chroma <= C.chroma + 3;
+        }
+
+        function isContentLike(m) {
+            if (!m) return false;
+            if (m.satMax < 8 || m.spread < 40) return false;
+            return m.variance >= 12;
+        }
+
+        // 遮罩与画面在各自区域内的相对包围盒越一致，方案越可能是真的拼接方式
+        // （把 VAP 的四分块遮罩当成半幅时，遮罩只填满自己区域的 1/2，画面却填满 → 偏差 0.5）
+        // 但恒定纯色遮罩（全不透明/常数灰）本就铺满整块，其包围盒与画面剪影天然不同，不做对齐惩罚。
+        function alignFactor(a, c, alphaSolid) {
+            if (alphaSolid) return 1;
+            if (!a || !c) return 0;
+            var dev = Math.max(Math.abs(a[0] - c[0]), Math.abs(a[1] - c[1]),
+                               Math.abs(a[2] - c[2]), Math.abs(a[3] - c[3]));
+            return Math.max(0, 1 - dev / 0.5);
+        }
+
+        // 两块区域共用一套「逻辑坐标」（各自区域内的相对位置 0..1）；
+        // 跨采样帧取并集，得到素材真正占据的范围，用来裁掉画布黑边又不切掉羽化边缘。
+        // 恒定纯色遮罩铺满整块，不能拿它的包围盒去撑大范围，只按画面剪影裁剪。
+        function mergeLogical(acc, A, C, alphaSolid) {
+            if (!A || !C || !C.rel) return acc;
+            var x = acc ? acc[0] : 1, y = acc ? acc[1] : 1;
+            var x2 = acc ? acc[0] + acc[2] : 0, y2 = acc ? acc[1] + acc[3] : 0;
+            var parts = (!alphaSolid && A.rel) ? [A.rel, C.rel] : [C.rel];
+            for (var i = 0; i < parts.length; i++) {
+                x = Math.min(x, parts[i][0]);
+                y = Math.min(y, parts[i][1]);
+                x2 = Math.max(x2, parts[i][0] + parts[i][2]);
+                y2 = Math.max(y2, parts[i][1] + parts[i][3]);
+            }
+            x = Math.max(0, x); y = Math.max(0, y);
+            x2 = Math.min(1, x2); y2 = Math.min(1, y2);
+            if (x2 - x < 0.05 || y2 - y < 0.05) return acc || [0, 0, 1, 1];
+            return [x, y, x2 - x, y2 - y];
+        }
+
+        // 逻辑矩形映射回两块源矩形；输出尺寸按主区（分辨率更高的一块）算
+        function rectsFromLogical(cand, lg) {
+            // vapc 元数据已是精确的归一化矩形，原样直通；输出尺寸用 info.w/h（可能含裁剪）
+            if (cand.pack === 'vapc') {
+                return {
+                    rgb: cand.rgb, alpha: cand.alpha,
+                    out: { w: cand.outW, h: cand.outH }
+                };
+            }
+            var a = cand.alpha, c = cand.rgb;
+            if (!lg) lg = [0, 0, 1, 1];
+            return {
+                rgb: [c[0] + lg[0] * c[2], c[1] + lg[1] * c[3], lg[2] * c[2], lg[3] * c[3]],
+                alpha: [a[0] + lg[0] * a[2], a[1] + lg[1] * a[3], lg[2] * a[2], lg[3] * a[3]],
+                out: {
+                    w: Math.max(2, Math.round(lg[2] * c[2] * vw)),
+                    h: Math.max(2, Math.round(lg[3] * c[3] * vh))
+                }
+            };
+        }
+
+        // 手动切换方案时没有历史统计，就按当前帧现算一次并集
+        async function logicalFor(cand) {
+            if (cand._lg) return cand._lg;
+            var frame = grabFrame();
+            if (!frame) return null;
+            var A = measure(frame.data, cand.alpha, frame.w, frame.h);
+            var C = measure(frame.data, cand.rgb, frame.w, frame.h);
+            return mergeLogical(null, A, C, !!A && A.spread < 48);
+        }
+
+        function grabFrame() {
+            if (!srcVideo || srcVideo.readyState < 2 || !srcVideo.videoWidth) return null;
+            var target = 160;
+            var k = target / Math.max(srcVideo.videoWidth, srcVideo.videoHeight);
+            var w = Math.max(16, Math.round(srcVideo.videoWidth * k));
+            var h = Math.max(16, Math.round(srcVideo.videoHeight * k));
+            var cv = grabFrame._cv || (grabFrame._cv = document.createElement('canvas'));
+            cv.width = w; cv.height = h;
+            var ctx = cv.getContext('2d', { willReadFrequently: true });
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(srcVideo, 0, 0, w, h);
+            return { data: ctx.getImageData(0, 0, w, h).data, w: w, h: h };
+        }
+
+        function seekAndSample(time) {
+            return new Promise(function(resolve) {
+                var done = false;
+                function finish() {
+                    if (done) return;
+                    done = true;
+                    srcVideo.removeEventListener('seeked', onSeeked);
+                    clearTimeout(timer);
+                    resolve(grabFrame());
+                }
+                function onSeeked() { finish(); }
+                srcVideo.addEventListener('seeked', onSeeked);
+                var timer = setTimeout(finish, 1500);
+                try { srcVideo.currentTime = time; } catch (e) { finish(); }
+            });
+        }
+
+        // 每个候选方案在多帧里取最好的一次：首帧可能正好是空遮罩
+        async function runAutoDetect() {
+            if (viewMode !== 'auto') { autoChecked = true; autoNote = T('AUTO_Skipped'); return; }
+            if (!candidates.length || !vw) {
+                autoChecked = true; autoNote = T('AUTO_Failed');
+                applyAutoPlain();
+                return;
+            }
+
+            var times = [0];
+            if (duration > 0.6) { times.push(duration * 0.35); times.push(duration * 0.7); }
+
+            var scores = candidates.map(function() { return { best: 0, lg: null }; });
+            for (var t = 0; t < times.length; t++) {
+                var frame = await seekAndSample(times[t]);
+                if (!frame) continue;
+                for (var i = 0; i < candidates.length; i++) {
+                    var c = candidates[i];
+                    var A = measure(frame.data, c.alpha, frame.w, frame.h);
+                    var C = measure(frame.data, c.rgb, frame.w, frame.h);
+                    if (!isAlphaLike(A, C) || !isContentLike(C)) continue;
+                    var solid = A.spread < 48;
+                    // 判据是「遮罩有多纯灰 × 画面有多彩」，而不是亮度跨度——
+                    // 垂直误切会把两块都切成灰彩混合，纯度天然低；正确的纯色遮罩纯度最高。
+                    var purity = A.grayRatio * (1 - Math.min(1, A.chroma / GRAY_MAX));
+                    var color = Math.min(1, C.chroma / COLOR_MIN);
+                    var s = c.weight * (0.45 + 0.55 * purity)
+                                * (0.45 + 0.55 * color)
+                                * (0.5 + 0.5 * alignFactor(A.rel, C.rel, solid));
+                    if (s > scores[i].best) scores[i].best = s;
+                    scores[i].lg = mergeLogical(scores[i].lg, A, C, solid);
+                }
+            }
+
+            lastScores = candidates.map(function (c, i) {
+                return {
+                    pack: c.pack, rgb: c.main, mask: c.maskHalf + (c.quad ? '/' + c.quad : ''),
+                    score: +scores[i].best.toFixed(3)
+                };
+            });
+
+            var bi = -1, bs = 0;
+            for (var j = 0; j < scores.length; j++) if (scores[j].best > bs) { bs = scores[j].best; bi = j; }
+
+            autoChecked = true;
+            try { srcVideo.currentTime = 0; } catch (e) { }
+
+            if (bi < 0) {
+                autoNote = T('AUTO_NotSplit');
+                log('auto-detect: nothing looks like a split asset -> plain video');
+                packingAuto = true;
+                applyAutoPlain();
+                return;
+            }
+            autoNote = bs >= 0.9 ? T('AUTO_Confirmed') : T('AUTO_Confirmed') + ' ~';
+            packingAuto = true;
+            autoResolved = 'alpha';
+            await applyPacking(candidates[bi], scores[bi].lg);
+
+            // 合成结果在多个时间点几乎全透明 = 这块「遮罩」把画面整个抹没了，并不是可用的拼接，
+            // 退回普通预览（宁漏勿抢：宁可当普通视频，也不显示一片空白）。
+            var cov = await compositedVisibility();
+            if (cov !== null && cov < 0.02) {
+                autoNote = T('AUTO_NotSplit');
+                log('auto-detect: composited frame is ~empty (coverage=' + cov.toFixed(3) + ') -> plain video');
+                packingAuto = true;
+                applyAutoPlain();
+                return;
+            }
+
+            log('auto-detect: ' + candidates[bi].pack + '/' + candidates[bi].main + '/' +
+                candidates[bi].quad + ' score=' + bs.toFixed(2));
+            updateInfo();
+            if (metaPinned) updateMetaPanel();
+            showToast(viewMode === 'auto' ? T('MODE_Auto') + ' · ' + sideLabel(current) : sideLabel(current));
+        }
+
+        // 取样时刻（跳过首帧淡入空白）下合成画布里 alpha 明显不为 0 的像素占比，取最好的一次
+        function compositedVisibility() {
+            return new Promise(function (resolve) {
+                if (!compositor || !compositor.readback) return resolve(null);
+                var times = duration > 0.8 ? [duration * 0.35, duration * 0.7] : [Math.max(0.05, duration * 0.5)];
+                var best = -1, ti = 0;
+                function finish() { try { srcVideo.currentTime = 0; } catch (e) { } resolve(best < 0 ? null : best); }
+                function step() {
+                    if (ti >= times.length) return finish();
+                    var at = times[ti++];
+                    var settled = false;
+                    function onSeeked() {
+                        if (settled) return; settled = true;
+                        srcVideo.removeEventListener('seeked', onSeeked);
+                        requestAnimationFrame(function () {
+                            var rb = null;
+                            try { rb = compositor.readback(); } catch (e) { }
+                            if (rb) {
+                                var n = rb.w * rb.h, vis = 0;
+                                for (var i = 0; i < n; i++) if (rb.data[i * 4 + 3] > 24) vis++;
+                                best = Math.max(best, vis / n);
+                            }
+                            step();
+                        });
+                    }
+                    srcVideo.addEventListener('seeked', onSeeked);
+                    setTimeout(onSeeked, 1200);
+                    try { srcVideo.currentTime = at; } catch (e) { onSeeked(); }
+                }
+                step();
+            });
+        }
+
+        // --- 合成器 ---
+        async function buildCompositor() {
+            if (compositor) { try { compositor.destroy(); } catch (e) { } compositor = null; }
+            if (!vw || !vh) return;
+            var mod = await import('./alpha-compositor.js');
+            var rects = current || candidates[0];
+            if (!rects) return;
+            var m = rectsFromLogical(rects, rects._lg);
+            compositor = mod.default({
+                container: stage,
+                video: srcVideo,
+                rects: { rgb: m.rgb, alpha: m.alpha },
+                outSize: { w: Math.round(m.out.w), h: Math.round(m.out.h) },
+                maxSide: 1280,
+                onFrameStat: recordFrameStat
+            });
+            if (compositor && compositor.setViewMode) {
+                compositor.setViewMode(viewMode === 'alphaOnly' ? 1 : 0);
+            }
+        }
+
+        async function applyPacking(cand, lg) {
+            current = cand;
+            cand._lg = lg || null;
+            var m = rectsFromLogical(cand, lg);
+            cand.outRect = [m.out.w, m.out.h];
+            cand.srcRgb = m.rgb.map(function (v) { return +v.toFixed(4); });
+            cand.srcAlpha = m.alpha.map(function (v) { return +v.toFixed(4); });
+            if (!compositor) await buildCompositor();
+            if (!compositor) { enterVideoMode(); return; }
+            compositor.setRects({ rgb: m.rgb, alpha: m.alpha });
+            compositor.setSize(m.out.w, m.out.h);
+            if (viewMode === 'video') enterAlphaMode();
+            else if (viewMode === 'auto') {
+                autoResolved = 'alpha';
+                stage.classList.remove('plain');
+                if (compositor.setViewMode) compositor.setViewMode(0);
+                setActive(true);
+                updateModeBtn();
+            } else {
+                stage.classList.remove('plain');
+                if (compositor.setViewMode) compositor.setViewMode(viewMode === 'alphaOnly' ? 1 : 0);
+                setActive(true);
+                updateModeBtn();
+            }
+        }
+
+        // vapc 元数据路径（腾讯 VAP v2 官方对位坐标）：不做像素自检，精确矩形直通合成器。
+        // flip 按钮在 candidates 里只会循环回自身（元数据唯一解），logicalFor 因 _lg 预置也不会触发测量。
+        async function applyHostVapc() {
+            var cand = {
+                pack: 'vapc', split: null, main: null, maskHalf: null, quad: null,
+                rgb: hostVapc.rgb, alpha: hostVapc.alpha,
+                outW: Math.round(hostVapc.outW || 0),
+                outH: Math.round(hostVapc.outH || 0),
+                weight: 2, _lg: [0, 0, 1, 1]
+            };
+            if (!(cand.outW > 0) || !(cand.outH > 0)) {
+                // 元数据缺输出尺寸时按画面矩形算（info.w/h 定义上等于 rgbFrame 尺寸）
+                cand.outW = Math.max(2, Math.round(cand.rgb[2] * vw));
+                cand.outH = Math.max(2, Math.round(cand.rgb[3] * vh));
+            }
+            candidates = [cand];
+            packingAuto = true;
+            autoResolved = 'alpha';
+            autoChecked = true;
+            autoNote = T('AUTO_Metadata');
+            await applyPacking(cand, cand._lg);
+            log('vapc metadata: rgb=[' + cand.rgb.join(',') + '] alpha=[' + cand.alpha.join(',') +
+                '] out=' + cand.outW + 'x' + cand.outH);
+            updateInfo();
+            if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+        }
+
+        function setActive(on) {
+            if (compositor && compositor.setActive) compositor.setActive(on);
+        }
+
+        // --- 预览模式切换（透明合成 / 仅 Alpha 遮罩 / 普通视频）---
+        function enterVideoMode() {
+            if (viewMode === 'video') return;
+            viewMode = 'video';
+            stage.classList.add('plain');
+            setActive(false);
+            srcVideo.play().catch(function() { });
+            if (!rafId) rafId = requestAnimationFrame(tick);
+            updateModeBtn();
+            updateInfo();
+            if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+            showToast(T('MODE_Video'));
+        }
+
+        // 自动模式识别为不可拼接（或遮罩异常）时：按普通视频渲染，但保留 viewMode='auto'
+        function applyAutoPlain() {
+            autoResolved = 'video';
+            stage.classList.add('plain');
+            setActive(false);
+            srcVideo.play().catch(function() { });
+            if (!rafId) rafId = requestAnimationFrame(tick);
+            updateModeBtn();
+            updateInfo();
+            if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+            showToast(T('MODE_Video'));
+        }
+
+        function enterAlphaMode(alphaOnly) {
+            viewMode = alphaOnly ? 'alphaOnly' : 'alpha';
+            if (!current && candidates.length) current = candidates[0];
+            stage.classList.remove('plain');
+            if (!compositor) {
+                buildCompositor().then(function() {
+                    if (current) applyPacking(current, current._lg);
+                });
+            } else {
+                if (compositor.setViewMode) compositor.setViewMode(alphaOnly ? 1 : 0);
+                setActive(true);
+            }
+            srcVideo.play().catch(function() { });
+            updateModeBtn();
+            updateInfo();
+            if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+            showToast(T(alphaOnly ? 'MODE_AlphaOnly' : 'MODE_Alpha'));
+        }
+
+        function updateModeBtn() {
+            btnMode.classList.toggle('active', modeMenuOpen || viewMode === 'video' || viewMode === 'alphaOnly');
+            var items = modeMenu.querySelectorAll('.mode-item');
+            for (var i = 0; i < items.length; i++)
+                items[i].classList.toggle('checked', items[i].getAttribute('data-mode') === viewMode);
+        }
+
+        function setModeMenu(open) {
+            if (open) { closeMetaPanel(); colorPicker.classList.remove('show'); }
+            modeMenuOpen = open;
+            modeMenu.classList.toggle('show', open);
+            updateModeBtn();
+        }
+
+        // 模式选择统一入口：auto 重跑像素自检重新决策；alpha / alphaOnly / video 为手动锁定
+        async function setViewMode(mode) {
+            if (mode === 'auto') {
+                viewMode = 'auto';
+                autoResolved = 'alpha';
+                packingAuto = true;
+                autoChecked = false;
+                autoNote = '';
+                updateModeBtn();
+                updateSideMenu();
+                updateInfo();
+                showToast(T('MODE_Auto'));
+                await runAutoDetect();
+                updateInfo();
+                updateSideMenu();
+                if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+            } else if (mode === 'alpha') {
+                enterAlphaMode(false);
+            } else if (mode === 'alphaOnly') {
+                enterAlphaMode(true);
+            } else {
+                enterVideoMode();
+            }
+        }
+
+        // 顶部可轮询按钮：短按循环切换，长按（450ms）才展开下拉列表
+
+        var MODE_CYCLE = ['auto', 'alpha', 'alphaOnly', 'video'];
+        var modeCycleBusy = false;
+        function cycleViewMode() {
+            if (modeCycleBusy) return;
+            var idx = MODE_CYCLE.indexOf(viewMode);
+            if (idx < 0) idx = 0;
+            var next = MODE_CYCLE[(idx + 1) % MODE_CYCLE.length];
+            modeCycleBusy = true;
+            Promise.resolve(setViewMode(next)).then(function() { modeCycleBusy = false; },
+                function() { modeCycleBusy = false; });
+        }
+        MotionUI.bindCycleButton(btnMode, {
+            isOpen: function() { return modeMenuOpen; },
+            setMenu: function(open) { setSideMenu(false); setModeMenu(open); },
+            cycle: cycleViewMode
+        });
+        modeMenu.addEventListener('click', function(e) {
+            var item = e.target.closest('.mode-item');
+            if (!item) return;
+            setModeMenu(false);
+            var mode = item.getAttribute('data-mode');
+            if (mode !== viewMode || mode === 'auto') setViewMode(mode);
+        });
+        document.addEventListener('click', function(e) {
+            if (modeMenuOpen && !modeMenu.contains(e.target) && !btnMode.contains(e.target))
+                setModeMenu(false);
+            if (sideMenuOpen && !sideMenu.contains(e.target) && !btnFlip.contains(e.target))
+                setSideMenu(false);
+        });
+
+        // --- Alpha 位置下拉：默认自动识别，可手动指定半幅位置或轮换四分幅候选 ---
+        function setSideMenu(open) {
+            if (open) { closeMetaPanel(); colorPicker.classList.remove('show'); }
+            sideMenuOpen = open;
+            sideMenu.classList.toggle('show', open);
+            if (open) updateSideMenu();
+        }
+
+        function updateSideMenu() {
+            var isVapc = !!(current && current.pack === 'vapc');
+            var activeSide = (current && current.pack === 'half') ? current.maskHalf : null;
+            var items = sideMenu.querySelectorAll('.mode-item');
+            for (var i = 0; i < items.length; i++) {
+                var m = items[i].getAttribute('data-side');
+                if (m === 'auto') {
+                    items[i].classList.toggle('checked', isVapc || packingAuto);
+                } else if (m === 'nextvap') {
+                    items[i].classList.remove('checked');
+                    items[i].classList.toggle('disabled', isVapc);
+                } else {
+                    items[i].classList.toggle('checked', !isVapc && !packingAuto && activeSide === m);
+                    items[i].classList.toggle('disabled', isVapc);
+                }
+            }
+        }
+
+        async function applyManualCandidate(cand) {
+            if (!cand) return;
+            packingAuto = false;
+            if (viewMode === 'auto') viewMode = 'alpha';
+            var lg = await logicalFor(cand);
+            await applyPacking(cand, lg);
+            showToast(packLabel(cand) + ' · ' + sideLabel(cand));
+            updateInfo();
+            if (metaPinned) updateMetaPanel();
+        }
+
+        async function handleSidePick(side) {
+            if (side === 'auto') { await setViewMode('auto'); return; }
+            // vapc 元数据是唯一解，不接受手动覆盖
+            if (current && current.pack === 'vapc') return;
+
+            if (side === 'nextvap') {
+                if (!candidates.length) return;
+                var idx = current ? candidates.indexOf(current) : -1;
+                var next = candidates[(idx + 1 + candidates.length) % candidates.length];
+                autoChecked = true;
+                autoNote = T('AUTO_Skipped');
+                await applyManualCandidate(next);
+                return;
+            }
+
+            var cand = null;
+            for (var i = 0; i < candidates.length; i++) {
+                var c = candidates[i];
+                if (c.pack === 'half' && c.maskHalf === side) { cand = c; break; }
+            }
+            if (!cand) return;
+            autoChecked = true;
+            autoNote = T('AUTO_Skipped');
+            await applyManualCandidate(cand);
+        }
+
+        var PACK_CYCLE = ['auto', 'left', 'right', 'top', 'bottom'];
+        var flipCycleBusy = false;
+        function cyclePacking() {
+            if (flipCycleBusy) return;
+            if (!candidates.length) { showToast(T('AUTO_Failed')); return; }
+            if (current && current.pack === 'vapc') { showToast(packLabel(current)); return; }
+            flipCycleBusy = true;
+            (async function() {
+                try {
+                    var cur = packingAuto ? 'auto'
+                        : ((current && current.pack === 'half') ? current.maskHalf : null);
+                    var idx = PACK_CYCLE.indexOf(cur);
+                    var next = PACK_CYCLE[(idx + 1) % PACK_CYCLE.length];
+                    if (next === 'auto') await setViewMode('auto');
+                    else await handleSidePick(next);
+                } finally {
+                    flipCycleBusy = false;
+                }
+            })();
+        }
+        MotionUI.bindCycleButton(btnFlip, {
+            isOpen: function() { return sideMenuOpen; },
+            setMenu: function(open) { setModeMenu(false); setSideMenu(open); },
+            cycle: cyclePacking
+        });
+        sideMenu.addEventListener('click', function(e) {
+            var item = e.target.closest('.mode-item');
+            if (!item || item.classList.contains('disabled')) return;
+            setSideMenu(false);
+            handleSidePick(item.getAttribute('data-side'));
+        });
+
+        // --- Background switcher ---
+        MotionUI.bindStoredPalette('alpha', () => {
+            setModeMenu(false);
+            setSideMenu(false);
+            closeMetaPanel();
+        });
+
+        // --- Auto-hide ---
+        var showControls = MotionUI.bindControls(() => isDragging || perfDrag.active || perfResize.mode, () => {
+            setModeMenu(false);
+            setSideMenu(false);
+            if (!metaPinned) perfOverlay.classList.remove('show');
+        });
+
+        // --- Time ---
+        function fmt(s) { return MotionUI.formatTime(s); }
+
+        function log(msg) {
+            console.log('[AlphaVideo] ' + msg);
+            if (window.chrome && window.chrome.webview)
+                window.chrome.webview.postMessage({type:'log', message:msg});
+        }
+
+        function updateInfo() {
+            updateSideMenu();
+            if (metaPinned || perfOverlay.classList.contains('show')) updateMetaPanel();
+        }
+
+        // --- Volume ---
+        function updateVolumeIcon() { MotionUI.volumeIcon(volume, isMuted); }
+
+        function applyVolume() {
+            var v = isMuted ? 0 : volume;
+            volumeSlider.value = Math.round(v * 100);
+            srcVideo.volume = v;
+            srcVideo.muted = isMuted || v === 0;
+            updateVolumeIcon();
+        }
+
+
+        MotionUI.bindAudio({
+            read: () => ({volume, muted:isMuted}),
+            write: (v,m) => { volume=v; isMuted=m; applyVolume(); },
+            zoom: MotionUI.bindViewport({surface: stage}),
+            show: () => showControls(), muteAtZero: true
+        });
+
+        // --- Window drag (click on background area) ---
+        bgLayer.addEventListener('mousedown', function(e) {
+            if (e.button === 0) {
+                e.preventDefault();
+                if (window.chrome && window.chrome.webview)
+                    window.chrome.webview.postMessage({type: 'startDrag'});
+            }
+        });
+
+        // --- Progress ---
+        function updateProgress(p) {
+            MotionUI.setProgress(p);
+            timeEl.textContent = fmt(duration * p) + ' / ' + fmt(duration);
+        }
+
+        function updatePlayBtn() {
+            MotionUI.setPlaying(isPlaying);
+        }
+
+        var rafId = 0;
+        function tick() {
+            if (duration > 0 && !isDragging)
+                updateProgress(Math.min(1, srcVideo.currentTime / duration));
+            rafId = requestAnimationFrame(tick);
+        }
+
+        srcVideo.addEventListener('play', function() { isPlaying = true; updatePlayBtn(); });
+        srcVideo.addEventListener('pause', function() { isPlaying = false; updatePlayBtn(); });
+        srcVideo.addEventListener('ended', function() { isPlaying = false; updatePlayBtn(); });
+
+        MotionUI.bindTimeline({
+            drag: active => { isDragging = active; },
+            seek: p => { updateProgress(p); if (duration > 0) srcVideo.currentTime = p * duration; }
+        });
+
+        // --- Buttons & Shortcuts ---
+        var FRAME_STEP = 1 / 30;
+        function stepFrame(dir) {
+            if (!duration) return;
+            srcVideo.pause();
+            var next = Math.max(0, Math.min(duration, srcVideo.currentTime + dir * FRAME_STEP));
+            srcVideo.currentTime = next;
+            updateProgress(duration > 0 ? next / duration : 0);
+        }
+
+    MotionUI.bindFrames(stepFrame);
+
+        btnPlay.addEventListener('click', function() {
+            if (isPlaying) srcVideo.pause(); else srcVideo.play().catch(function() { });
+        });
+
+        btnLoop.addEventListener('click', function() {
+            isLooping = !isLooping;
+            MotionUI.setLoop(isLooping);
+            srcVideo.loop = isLooping;
+        });
+
+        btnSpeed.addEventListener('click', function() {
+            speedIdx = (speedIdx + 1) % SPEEDS.length;
+            var r = SPEEDS[speedIdx];
+            srcVideo.playbackRate = r;
+            btnSpeed.textContent = r + 'x';
+            btnSpeed.title = T('OPT_Speed') + ' (' + r + 'x)';
+        });
+
+        window.previewCurrentFrame = capturePngDataUrl;
+        function capturePngDataUrl() {
+            if (viewMode !== 'video' && compositor && compositor.capture) {
+                return compositor.capture();
+            }
+            if (!srcVideo || srcVideo.readyState < 2 || !srcVideo.videoWidth) return null;
+            var cv = document.createElement('canvas');
+            cv.width = srcVideo.videoWidth;
+            cv.height = srcVideo.videoHeight;
+            var ctx = cv.getContext('2d');
+            ctx.drawImage(srcVideo, 0, 0, cv.width, cv.height);
+            return cv.toDataURL('image/png');
+        }
+
+        function sendCaptureMessage(msgType, toastKey) {
+            var dataUrl = capturePngDataUrl();
+            if (!dataUrl) {
+                showToast(T('TOAST_SaveFailed'));
+                return;
+            }
+            if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage({ type: msgType, dataUrl: dataUrl });
+                showToast(T(toastKey));
+            } else {
+                showToast(T('TOAST_SaveFailed'));
+            }
+        }
+
+        btnSave.addEventListener('click', function() {
+            sendCaptureMessage('saveImage', 'TOAST_Saved');
+        });
+
+        MotionUI.bindShortcuts(stepFrame, btnPlay, null, null, showControls, {
+            copy: () => sendCaptureMessage('copyImage', 'TOAST_Copied')
+        });
+        // --- Load ---
+        function decode(msgBase64) {
+            var raw = atob(msgBase64);
+            var buf = new Uint8Array(raw.length);
+            for (var i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
+            return URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+        }
+
+        function waitForMetadata(timeoutMs) {
+            return new Promise(function(resolve, reject) {
+                if (srcVideo.readyState >= 1 && srcVideo.videoWidth) { resolve(); return; }
+                var timer = setTimeout(function() { reject(new Error('metadata timeout')); }, timeoutMs);
+                srcVideo.addEventListener('loadedmetadata', function() {
+                    clearTimeout(timer); resolve();
+                }, { once: true });
+                srcVideo.addEventListener('error', function() {
+                    clearTimeout(timer);
+                    var c = srcVideo.error ? srcVideo.error.code : '?';
+                    reject(new Error('decode failed (code ' + c + ')'));
+                }, { once: true });
+            });
+        }
+
+        async function loadFile(msg) {
+            try {
+                statusEl.textContent = T('STATUS_Decoding');
+                statusEl.style.display = '';
+
+                rawW = msg.rawWidth || 0;
+                rawH = msg.rawHeight || 0;
+                fileSize = msg.fileSize || 0;
+                isVapx = !!msg.isVapx;
+                hostVapc = msg.vapc || null;
+                viewMode = 'auto';
+                autoResolved = 'alpha';
+                packingAuto = true;
+                autoChecked = false;
+                autoNote = '';
+                current = null;
+                candidates = [];
+                duration = 0;
+                speedIdx = 1;
+                btnSpeed.textContent = '1x';
+                srcVideo.playbackRate = 1;
+                resetPerfStats();
+                stage.classList.remove('plain');
+                setModeMenu(false);
+                setSideMenu(false);
+                updateModeBtn();
+
+                if (compositor) { try { compositor.destroy(); } catch (e) { } compositor = null; }
+                srcVideo.pause();
+                if (blobUrl) {
+                    URL.revokeObjectURL(blobUrl);
+                    blobUrl = null;
+                }
+                if (srcVideo.hasAttribute('src')) {
+                    srcVideo.removeAttribute('src');
+                    srcVideo.load();
+                }
+
+                if (msg.videoUrl) {
+                    srcVideo.src = msg.videoUrl;
+                } else if (msg.base64) {
+                    blobUrl = decode(msg.base64);
+                    srcVideo.src = blobUrl;
+                } else {
+                    throw new Error('No video source');
+                }
+                srcVideo.loop = isLooping;
+                srcVideo.playbackRate = SPEEDS[speedIdx];
+                applyVolume();
+
+                await waitForMetadata(8000);
+                vw = srcVideo.videoWidth; vh = srcVideo.videoHeight;
+                duration = srcVideo.duration || 0;
+                candidates = buildCandidates();
+
+                statusEl.style.display = 'none';
+                updateInfo();
+                updatePlayBtn();
+                if (!rafId) rafId = requestAnimationFrame(tick);
+                if (window.chrome && window.chrome.webview)
+                    window.chrome.webview.postMessage({type:'loaded'});
+                log('metadata ' + vw + 'x' + vh + ', ' + candidates.length + ' candidates');
+
+                if (hostVapc && hostVapc.rgb && hostVapc.alpha) {
+                    await applyHostVapc();
+                } else {
+                    await buildCompositor();
+                    await runAutoDetect();
+                }
+                srcVideo.play().catch(function() { });
+            } catch (err) {
+                fail(err.message || String(err));
+            }
+        }
+
+        function fail(message) {
+            statusEl.textContent = T('STATUS_Error') + ': ' + message;
+            log('Error: ' + message);
+            if (window.chrome && window.chrome.webview)
+                window.chrome.webview.postMessage({type:'error', message:message});
+        }
+
+        // --- Messages from C# ---
+        window.addEventListener('message', function(e) {
+            var msg = e.data;
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'loadFile') loadFile(msg);
+        });
+
+        // --- Self-test: ?autotest=<url-encoded 路径>[|WxH]（浏览器 harness 用；插件运行不依赖）---
+        var autotest = new URLSearchParams(location.search).get('autotest');
+        if (autotest) {
+            var parts = decodeURIComponent(autotest).split('|');
+            var sample = parts[0], rw = 0, rh = 0;
+            var d = (parts[1] || '0x0').split('x');
+            rw = parseInt(d[0]) || 0; rh = parseInt(d[1]) || 0;
+            // &vapc=<url-encoded JSON>：注入宿主 vapc 元数据，测试官方对位路径（模拟 C# 端下发）
+            var vapcParam = new URLSearchParams(location.search).get('vapc');
+            var vapcInjected = null;
+            if (vapcParam) { try { vapcInjected = JSON.parse(decodeURIComponent(vapcParam)); } catch (e) { } }
+            if (sample.charAt(0) !== '/') sample = '/' + sample;   // 相对路径会落到 /Resources/ 下，404
+            fetch(sample).then(function(r){ return r.arrayBuffer(); }).then(function(ab){
+                var u8 = new Uint8Array(ab), bin = '';
+                for (var i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+                loadFile({ rawWidth: rw, rawHeight: rh, vapc: vapcInjected, base64: btoa(bin) });
+            });
+
+            // 逐区域原始统计：用来校准判据（哪些块像遮罩、哪些块是画面、内容包围盒在哪）
+            window.__alphaDebug = async function (time) {
+                srcVideo.pause();
+                var f = null;
+                if (typeof time === 'number') f = await seekAndSample(time);
+                else { try { srcVideo.currentTime = 0; } catch (e) { } f = await seekAndSample(0); }
+                if (!f) return null;
+                var base = {
+                    'L': [0, 0, 0.5, 1], 'R': [0.5, 0, 0.5, 1],
+                    'T': [0, 0, 1, 0.5], 'B': [0, 0.5, 1, 0.5],
+                    'LT': [0, 0, 0.25, 0.5], 'LB': [0, 0.5, 0.25, 0.5], 'RT': [0.5, 0, 0.25, 0.5], 'RB': [0.5, 0.5, 0.25, 0.5],
+                    'TL': [0, 0, 0.5, 0.25], 'TR': [0.5, 0, 0.5, 0.25], 'BL': [0, 0.5, 0.5, 0.25], 'BR': [0.5, 0.5, 0.5, 0.25],
+                    'Q1': [0, 0, 0.5, 0.5], 'Q2': [0.5, 0, 0.5, 0.5], 'Q3': [0, 0.5, 0.5, 0.5], 'Q4': [0.5, 0.5, 0.5, 0.5]
+                };
+                var o = {};
+                Object.keys(base).forEach(function (k) {
+                    var m = measure(f.data, base[k], f.w, f.h);
+                    if (!m) { o[k] = null; return; }
+                    o[k] = {
+                        g: +m.grayRatio.toFixed(2), ch: Math.round(m.chroma), sp: Math.round(m.spread),
+                        v: Math.round(m.variance), lm: Math.round((m.satMax) / 17),
+                        bb: m.bbox ? m.bbox.map(function (x) { return +x.toFixed(3); }) : null
+                    };
+                });
+                return { frame: vw + 'x' + vh, t: srcVideo.currentTime, s: o };
+            };
+
+            // 自动化测试读口：合成结果的透明度分布 + 当前判定的拼接方案
+            window.__alphaTest = function () {
+                var rep = {
+                    mode: viewMode, note: autoNote, cands: candidates.length,
+                    frame: vw + 'x' + vh,
+                    pack: current ? current.pack : null,
+                    main: current ? current.main : null,
+                    mask: current ? current.maskHalf + (current.quad ? '/' + current.quad : '') : null,
+                    quad: current ? current.quad : null,
+                    out: current && current.outRect ? current.outRect.join(',') : null,
+                    srcRgb: current && current.srcRgb, srcAlpha: current && current.srcAlpha,
+                    table: lastScores
+                };
+                if (compositor && compositor.readback) {
+                    var rb = compositor.readback();
+                    if (rb) {
+                        var n = rb.w * rb.h, tr = 0, op = 0, luma = 0, lc = 0;
+                        for (var i = 0; i < n; i++) {
+                            var a = rb.data[i * 4 + 3];
+                            if (a < 8) tr++;
+                            else if (a > 200) op++;
+                            if (a > 8) { luma += (rb.data[i*4] + rb.data[i*4+1] + rb.data[i*4+2]) / 3; lc++; }
+                        }
+                        rep.canvas = rb.w + 'x' + rb.h;
+                        rep.transparent = +(tr / n).toFixed(3);
+                        rep.opaque = +(op / n).toFixed(3);
+                        rep.meanLuma = lc ? Math.round(luma / lc) : 0;
+                    }
+                }
+                return rep;
+            };
+        }
+
+        log('Page ready');
+        if (window.chrome && window.chrome.webview)
+            window.chrome.webview.postMessage({type:'ready'});
+    })();
+    </script>
+</body>
+</html>

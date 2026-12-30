@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 196">
+<defs>
+<linearGradient id="page" x2=".42" y2="1"><stop stop-color="#fff"/><stop offset=".7" stop-color="#fbfdff"/><stop offset="1" stop-color="#eaf2ff"/></linearGradient>
+<linearGradient id="fold" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#b2ccf8"/><stop offset=".64" stop-color="#f4f9ff"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#cbdfff"/><stop offset=".5" stop-color="#edf6ff"/><stop offset="1" stop-color="#b3cef8"/></linearGradient>
+<filter id="shade" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<path fill="url(#edge)" stroke="#aecdfa" d="M2 25Q2 6 22 6H110Q116 6 121 11L153 43Q158 48 158 53V175Q158 194 138 194H22Q2 194 2 174Z"/>
+<path fill="url(#page)" stroke="white" stroke-width="2" d="M3 22Q3 3 22 3H109Q115 3 120 8L152 40Q157 45 157 51V169Q157 187 138 187H22Q3 187 3 168Z"/>
+<path d="M110 10V39Q110 55 126 55H154" filter="url(#shade)" fill="#829dcd" opacity=".44"/>
+<path d="M107 3Q115 3 121 9L151 39Q157 45 157 52Q155 48 150 48H128Q111 48 111 31V10Q111 5 107 3" fill="url(#fold)" stroke="#d6e8ff"/>
+</svg>

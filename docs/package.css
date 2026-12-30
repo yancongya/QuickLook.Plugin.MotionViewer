@@ -1,0 +1,51 @@
+.parcel{position:relative;text-align:center;align-self:center;margin:auto;max-width:440px;width:100%;isolation:isolate}
+article .parcel{float:right;width:39%;margin:-24px 0 16px 28px}
+article .parcel~h2{clear:both}
+.parcel-stage{position:relative;aspect-ratio:500/480}
+.parcel-art,.parcel-hover,.parcel svg,.contents{position:absolute;inset:0;width:100%;height:100%}
+.parcel-art{transition:transform .35s ease-out}
+.parcel svg{fill:initial;stroke:none;pointer-events:none;overflow:visible}
+.parcel-front{z-index:2}
+.parcel-toggle{position:absolute;left:21%;top:44%;width:58%;height:40%;z-index:3;border-radius:22%}
+.parcel-file{position:absolute;left:40%;top:46%;width:20%;aspect-ratio:160/196;background:url(assets/paper.svg) center/contain no-repeat;display:grid;place-items:center;opacity:0;transform:scale(.48);filter:drop-shadow(0 9px 8px #1553bd27);transition:scale .2s,translate .2s,filter .2s}
+.parcel-file img{width:64%;float:none;height:auto;margin:0;pointer-events:none}
+.parcel-file:first-child img{width:85%}
+.parcel-file:is(:hover,:focus-visible,[aria-pressed=true]){scale:1.06;translate:0 -6px;filter:drop-shadow(0 9px 10px #005de357)}
+@media(prefers-reduced-motion:no-preference){
+ .in-view.unpacked .parcel-file img{animation:pkgFloat 2s ease-in-out infinite alternate;animation-delay:calc(var(--n)*-.6s)}
+ @keyframes pkgFloat{to{translate:0 4px}}
+}
+@media(max-width:730px){.parcel,article .parcel{width:100%;max-width:310px;float:none;margin:10px auto 20px}}
+article .parcel{z-index:2}
+.parcel .runner{offset-path:ellipse(225px 62px at 250px 389px);offset-distance:4%}
+.parcel .runner.second{offset-distance:40%}
+.parcel .runner.inner{offset-path:ellipse(190px 46px at 250px 389px);offset-distance:22%}
+.parcel :is(.glint,.glint path,.pearl,.wave){transform-box:fill-box;transform-origin:center}
+.parcel .glint{transition:translate .85s cubic-bezier(.22,.75,.25,1)}
+.unpacked .glint:nth-of-type(1){translate:20px 56px}
+.unpacked .glint:nth-of-type(2){translate:-43px 36px}
+.unpacked .glint:nth-of-type(3){translate:16px -8px}
+@media(prefers-reduced-motion:no-preference){
+ .in-view .parcel-hover{animation:pkgHover 4.2s ease-in-out infinite}
+ .in-view .parcel-ground>ellipse:first-of-type{animation:pkgShade 4.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+ @keyframes pkgHover{50%{transform:translateY(-4%)}}
+ @keyframes pkgShade{50%{opacity:.12;transform:scale(.84)}}
+ .in-view .runner{animation:pkgOrbit 6s linear infinite}
+ .in-view .runner.second{animation-delay:-2.3s}
+ .in-view .runner.inner{animation:pkgOrbit 4.8s linear -1.6s reverse infinite}
+ .in-view .dashes{animation:pkgDash 7s linear infinite}
+ .in-view .pearl{animation:pkgBobs 3.2s ease-in-out infinite alternate}
+ .in-view .pearl:nth-child(2){animation-delay:-2.5s;animation-duration:2.6s}
+ .in-view .pearl:nth-child(3){animation-delay:-1.2s;animation-duration:2.2s}
+ .in-view .pearl:nth-child(4){animation-delay:-2.6s;animation-duration:1.9s}
+ .in-view .glint path{animation:pkgTwinkle 2.45s ease-in-out infinite}
+ .in-view .glint:nth-of-type(2) path{animation-delay:-.95s}
+ .in-view .glint:nth-of-type(3) path{animation-delay:-1.6s}
+ .in-view.unpacked .wave{animation:pkgWave 1.3s ease-out}
+ @keyframes pkgWave{0%{opacity:0;scale:.55}24%{opacity:.9}100%{opacity:0;scale:1.09}}
+ @keyframes pkgOrbit{from{offset-distance:0%}to{offset-distance:100%}}
+ @keyframes pkgDash{to{stroke-dashoffset:-156}}
+ @keyframes pkgBobs{from{transform:translate(-10px,16px) scale(.72)}to{transform:translate(10px,-24px) scale(1.12)}}
+ @keyframes pkgTwinkle{0%,100%{opacity:.32;scale:.64;rotate:-20deg}46%{opacity:1;scale:1.22;rotate:25deg}78%{opacity:.72;scale:.9;rotate:5deg}}
+}
+@media(prefers-reduced-motion:reduce){.parcel .glint{transition:none}}

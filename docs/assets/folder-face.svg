@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 226">
+<defs>
+ <linearGradient id="blue" x1=".2" x2=".47" y2="1"><stop stop-color="#8ddcff"/><stop offset=".36" stop-color="#439cff"/><stop offset="1" stop-color="#0755ec"/></linearGradient>
+ <linearGradient id="shine" x2="1" y2=".15"><stop stop-color="white" stop-opacity=".45"/><stop offset=".7" stop-color="white" stop-opacity="0"/></linearGradient>
+ <path id="cover" d="M5 32Q3 10 26 10H310Q327 10 339 22L354 36Q364 45 382 45H534Q557 45 554 66L536 192Q533 219 506 219H54Q27 219 24 192Z"/>
+ <clipPath id="mask"><use href="#cover"/></clipPath>
+</defs>
+<use href="#cover" y="5" fill="#0545cb"/>
+<use href="#cover" fill="url(#blue)" stroke="#c6f4ff" stroke-width="3"/>
+<g clip-path="url(#mask)">
+ <path fill="url(#shine)" d="M0 0H520Q190 26 12 211Z"/>
+ <path fill="#79f5ff" opacity=".15" d="M63 226Q398 196 562 56V226Z"/>
+ <path fill="none" stroke="#92f3ff" opacity=".44" d="M-10 207Q397 283 580 62"/>
+</g>
+<g transform="translate(230 74) scale(1.58)"><path d="M12 41 21 22q2-4 4 0l6 15 7-15q2-4 4 0l6 18" stroke="white" fill="none" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m48 21 9 6-9 6z" fill="#afffff"/></g>
+</svg>

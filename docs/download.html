@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="guide.css"><title>MotionViewer · 下载安装</title><script defer src="reveal.js"></script><link rel="stylesheet" href="package.css"><script defer src="package.js"></script></head>
+<body id="top"><header><div class="bar"><a class="brand" href="./"><img src="assets/mark.svg" alt="">MotionViewer</a><a class="cta" style="margin-left:auto" href="./#preview" data-en="Try it">在线体验</a><button id="lang">EN</button></div></header><article>
+<a href="./" data-en="← Home">← 返回首页</a>
+<div class="box parcel"><img src="assets/motion-box.svg" alt="MotionViewer .qlplugin"></div><h1 data-en="Install MotionViewer">安装 MotionViewer</h1><p data-en="v1.0.0 · Windows 10 / 11 · QuickLook 4.x">v1.0.0 · Windows 10 / 11 · QuickLook 4.x</p>
+<a class="cta big" href="https://github.com/yancongya/QuickLook.Plugin.MotionViewer/releases/download/v1.0.0/QuickLook.Plugin.MotionViewer.qlplugin" download data-en="Download the plugin">下载插件安装包</a>
+<h2 data-en="1. Install QuickLook">01　安装 QuickLook</h2><p data-en="Install QuickLook for Windows and make sure it is running.">安装 Windows 版 QuickLook，确认程序正在后台运行。</p><a href="https://github.com/QL-Win/QuickLook/releases">QuickLook Releases ↗</a>
+<h2 data-en="2. Open the package with Space">02　选中安装包，按下空格</h2><p><code>QuickLook.Plugin.MotionViewer.qlplugin</code></p><p data-en="Select the downloaded file in Explorer without extracting it. Press Space and choose Install in QuickLook.">不用解压。在资源管理器中选中已下载的插件包，按空格，在 QuickLook 窗口中点击安装。</p>
+<h2 data-en="3. Restart and preview">03　重启后预览</h2><p data-en="Quit and reopen QuickLook. Select a supported file and press Space. Use the format menu to choose which formats MotionViewer handles.">退出并重新打开 QuickLook。选中支持的文件后按空格即可预览。在顶部格式菜单中选择需要接管的格式。</p>
+<p data-en="If the player stays blank, check the WebView2 runtime.">如果播放器空白，请检查 WebView2 运行时。</p><a href="https://developer.microsoft.com/microsoft-edge/webview2/">Microsoft Edge WebView2 ↗</a>
+</article><footer class="siteEnd">
+<div class="wrap bottomGrid">
+<div class="identity"><a class="brand" href="./"><img src="assets/mark.svg" alt="">MotionViewer</a>
+<p data-en="Preview four animation formats in Windows Explorer with QuickLook.">在 Windows 资源管理器里，用 QuickLook 预览四种动效。</p></div>
+<div><strong data-en="Explore">产品体验</strong><a href="./#preview" data-en="Try the player">在线体验</a><a href="./#routing" data-en="Format settings">格式管理</a><a href="./#more" data-en="Standalone plugins">独立插件</a></div>
+<div><strong data-en="Guides">使用指南</strong><a href="./#download" data-en="Download & install">下载与安装</a><a href="./#faq" data-en="FAQ">常见问题</a><a href="develop.html" data-en="Developer guide">开发文档</a></div>
+<div><strong data-en="Resources">相关资源</strong><a href="https://github.com/QL-Win/QuickLook">QuickLook ↗</a><a href="https://github.com/QL-Win/QuickLook/releases" data-en="Get QuickLook ↗">获取 QuickLook ↗</a><a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 ↗</a></div>
+</div>
+<div class="wrap fine"><span data-en="An independent QuickLook plugin. Trademarks belong to their owners.">MotionViewer 是独立开发的 QuickLook 插件。相关品牌标识归各自权利人所有。</span><a href="#top" data-en="Back to top ↑">返回顶部 ↑</a></div>
+</footer>
+<script>const language=document.querySelector('#lang');function render(){const en=localStorage.mvLanguage==='en';document.documentElement.lang=en?'en':'zh-CN';language.textContent=en?'中':'EN';document.querySelectorAll('[data-en]').forEach(el=>{el.dataset.zh??=el.innerText;el.innerText=en?el.dataset.en:el.dataset.zh})}language.onclick=()=>{localStorage.mvLanguage=localStorage.mvLanguage==='en'?'zh':'en';render()};render()</script></body></html>

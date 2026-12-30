@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MotionViewer · 动效预览 从未如此简单</title><meta name="description" content="在 Windows QuickLook 中预览 PAG、SVGA、透明视频和 Galacean Effects。按空格在线体验真实播放器。">
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="experience.css"><link rel="stylesheet" href="hero-folder.css"><script defer src="experience.js"></script><script defer src="reveal.js"></script><link rel="stylesheet" href="package.css"><script defer src="package.js"></script></head>
+<body id="top">
+<header><div class="bar"><a class="brand" href="#top"><img src="assets/mark.svg" alt="">MotionViewer</a>
+<nav><a href="#top" data-en="Home">首页</a><a href="#preview" data-en="Try it">在线体验</a><a href="#routing" data-en="Formats">格式接管</a><a href="#more" data-en="Plugins">其他插件</a><a href="develop.html" data-en="Develop">开发</a><a class="menu-download" href="#download" data-en="Download & install">下载与安装</a></nav>
+<button id="lang">EN</button><a class="cta" href="#download"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-en="Download">免费下载</span></a>
+<button id="hamburger" aria-label="Menu" aria-expanded="false">☰</button></div></header>
+<main>
+<div id="journey"><section class="hero"><div class="sky"><svg aria-hidden="true" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 790" fill="none">
+<defs><linearGradient id="orb" x2=".4" y2="1"><stop stop-color="white"/><stop offset=".46" stop-color="#86c9ff"/><stop offset="1" stop-color="#377bff"/></linearGradient><linearGradient id="fade"><stop stop-color="#98caff" stop-opacity=".14"/><stop offset=".25" stop-color="#579fff"/><stop offset=".7" stop-color="#8babff"/><stop offset="1" stop-color="#9eb8ff" stop-opacity=".15"/></linearGradient></defs>
+<g stroke="url(#fade)" opacity=".52"><ellipse cx="750" cy="435" rx="785" ry="177" transform="rotate(-9 750 435)"/><ellipse cx="750" cy="435" rx="780" ry="166" transform="rotate(9 750 435)"/><ellipse cx="750" cy="435" rx="594" ry="164" stroke-dasharray="4 7"/></g>
+<g fill="url(#orb)"><circle cx="204" cy="465" r="15"/><circle cx="1251" cy="271" r="10"/><circle cx="347" cy="235" r="6"/><circle cx="1130" cy="644" r="5"/><circle cx="1350" cy="419" r="19"/></g>
+<g fill="#609fff"><path id="star" d="M0 -17Q1 -1 15 0Q1 1 0 17Q-1 1 -15 0Q-1 -1 0 -17" transform="translate(282 332)"/><path d="M1072 160q1 13 13 14q-12 1 -13 14q-1 -13 -13 -14q12 -1 13 -14M1185 521q2 18 17 19q-15 1 -17 19q-2 -18 -17 -19q15 -1 17 -19M417 590q1 11 11 12q-10 1 -11 12q-1 -11 -11 -12q10 -1 11 -12"/></g><g transform="rotate(-9 750 435)"><circle class="satellite" r="9" fill="url(#orb)"/></g>
+<g transform="rotate(9 750 435)"><circle class="satellite reverse" r="7" fill="url(#orb)"/></g></svg>
+</div><div id="picker">
+<div class="heroText"><div class="intro"><img src="assets/latest/assets/quicklook-icon.png" alt=""> QuickLook <span data-en="for Windows">动效预览插件</span></div>
+<h1><span data-en="Motion previews">动效预览</span> <em data-en="made simple">从未如此简单</em></h1>
+<p data-en="Preview PAG, SVGA, Alpha Video and Galacean Effects right in File Explorer.">在资源管理器里直接预览 PAG、SVGA、透明视频和 Galacean Effects。</p></div>
+<div class="sampleFolder"><div class="files" aria-label="Sample files">
+<button draggable="true" data-index="0" aria-pressed="false" style="--turn:-10deg;--accent:#146bff"><span class="file"><img src="assets/pag-official.png" alt=""><small>.pag</small></span><b>PAG</b></button>
+<button draggable="true" data-index="1" aria-pressed="false" style="--turn:-4deg;--accent:#8843ff"><span class="file"><img src="assets/svga.png" alt=""><small>.svga</small></span><b>SVGA</b></button>
+<button draggable="true" data-index="2" aria-pressed="false" style="--turn:4deg;--accent:#34415d"><span class="file"><img src="assets/alpha.png" alt=""><small>.mp4</small></span><b>Alpha Video</b></button>
+<button draggable="true" data-index="3" aria-pressed="false" style="--turn:10deg;--accent:#fc5524"><span class="file"><img src="assets/galacean.png" alt=""><small>.json</small></span><b>Galacean Effects</b></button>
+</div>
+<p id="summary" aria-live="polite"></p></div>
+<div class="hint">
+<button id="prevSample" class="sampleKey" aria-label="上一个文件"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+<button id="space" class="key"><span class="keyface"><svg viewBox="0 0 24 24"><path d="M3 9v6h18V9"/></svg><span class="keyboardLabel" data-en="Space to preview">空格预览</span><span class="touchLabel" data-en="Preview">点击预览</span></span></button>
+<button id="nextSample" class="sampleKey" aria-label="下一个文件"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+</div>
+<a class="down" href="#preview" aria-label="Explore">⌄</a></div>
+<div id="preview" class="wrap" inert>
+<div class="tabs" id="tabs"></div>
+<div class="stage">
+<div class="window" id="window"><div class="caption"><img src="assets/mark.svg" alt=""><span id="filename">PAG_LOGO.pag</span><button id="expand" aria-label="Fullscreen">⛶</button><button id="close" aria-label="Close">×</button></div>
+<div id="receipt" role="status" hidden><span><img alt=""></span><div><b></b><small></small></div><strong>✓</strong></div><div id="screen"><button id="reopen" data-en="Press Space to preview">按空格打开预览</button></div></div>
+<aside id="guide"><h3 id="kind">PAG</h3><p id="description"></p><div id="steps"></div>
+<div class="tip" id="tip" aria-live="polite"></div><a class="textlink" href="#routing" data-en="Next · Formats →">下一步 · 格式管理 →</a></aside>
+<aside id="routing" hidden>
+<button class="textlink" id="backGuide" data-en="← Back to controls">← 回到播放控制</button>
+<h2 data-en="Format settings">格式管理</h2>
+<p data-en="Turn one off to let QuickLook try another installed plugin.">取消勾选，QuickLook 会尝试交给已安装的独立插件。</p>
+<div class="map"><div class="mapTitle"><img src="assets/mark.svg" alt="">MotionViewer <strong id="count"></strong></div><div id="routes"></div><p data-en="Demo only. Keep at least one format selected.">仅在网页中演示，至少保留一种格式，不改变本机设置。</p></div>
+<button id="menuLink" class="textlink" data-en="Open player menu">打开播放器菜单</button>
+<a href="#more" class="textlink" data-en="Standalone plugins ↓">独立插件 ↓</a>
+</aside></div>
+<div class="formatNote" aria-live="polite">
+<div><h3 id="formatTitle"></h3><p id="formatIntro"></p></div>
+<div><h3 id="problem"></h3><p id="answer"></p></div>
+</div></div></section></div>
+<section id="more"><div class="wrap"><h2 data-en="Need just one format?">只需要其中一种？</h2><p data-en="Explore the standalone QuickLook plugins.">也可以按需安装独立插件。</p><div class="rail" id="rail"></div>
+<details id="faq"><summary data-en="Can I keep my standalone plugins?">已安装独立插件，需要卸载吗？</summary><p data-en="No. MotionViewer gets the first chance for enabled formats. Disable a format to let another compatible plugin handle it.">不需要。MotionViewer 优先处理已开启的格式。关闭对应项后，其他已安装且支持该格式的插件可以接手。</p></details>
+<details><summary data-en="What happens to ordinary JSON, ZIP and MP4 files?">哪些 JSON、ZIP 和视频会被接管？</summary><p data-en="Scene JSON must contain top-level playerVersion and compositions fields. A ZIP must contain such a scene. Studio .vfx projects are excluded. Video detection uses names, VAP metadata and frame analysis. YYEVA metadata and dynamic overlays are not restored.">Galacean 场景 JSON 需要顶层 playerVersion 和 compositions 字段，ZIP 内也要有这样的场景文件。普通 JSON、ZIP 和 .vfx 工程不接管。透明视频根据命名、VAP 元数据和画面特征判断，支持拼接画面合成，不解析 YYEVA 元数据或还原动态元素。</p></details>
+<details><summary data-en="Where do PNGs go?">导出的 PNG 在哪里？</summary><p data-en="This demo downloads via your browser. The plugin saves next to the source file.">网页体验使用浏览器下载。安装插件后，PNG 默认保存在原文件旁。</p></details></div></section>
+<section id="download" class="wrap split"><div><small data-en="Download & install">下载与安装</small><h2 data-en="Try it in your own folders.">现在，回到你的文件夹。</h2>
+<p data-en="Windows 10 / 11 · QuickLook 4.x · v1.0.0">适用于 Windows 10 / 11 · QuickLook 4.x · v1.0.0</p>
+<a class="cta big" href="https://github.com/yancongya/QuickLook.Plugin.MotionViewer/releases/download/v1.0.0/QuickLook.Plugin.MotionViewer.qlplugin" download data-en="Download MotionViewer">免费下载 MotionViewer</a>
+<a class="textlink" href="#install-steps" data-en="Installation steps ↓">安装步骤 ↓</a>
+<ol id="install-steps"><li><a href="https://github.com/QL-Win/QuickLook/releases" data-en="Install QuickLook ↗">安装 QuickLook ↗</a></li><li data-en="Select the package and press Space to install.">选中安装包，按空格安装。</li><li data-en="Restart QuickLook, select a file and press Space.">重启 QuickLook，选中文件，按空格预览。</li></ol></div>
+<div class="box parcel"><img src="assets/motion-box.svg" alt="MotionViewer .qlplugin"></div></section>
+</main>
+<footer class="siteEnd">
+<div class="wrap bottomGrid">
+<div class="identity"><a class="brand" href="./"><img src="assets/mark.svg" alt="">MotionViewer</a>
+<p data-en="Preview four animation formats in Windows Explorer with QuickLook.">在 Windows 资源管理器里，用 QuickLook 预览四种动效。</p></div>
+<div><strong data-en="Explore">产品体验</strong><a href="#preview" data-en="Try the player">在线体验</a><a href="#routing" data-en="Format settings">格式管理</a><a href="#more" data-en="Standalone plugins">独立插件</a></div>
+<div><strong data-en="Guides">使用指南</strong><a href="#download" data-en="Download & install">下载与安装</a><a href="#faq" data-en="FAQ">常见问题</a><a href="develop.html" data-en="Developer guide">开发文档</a></div>
+<div><strong data-en="Resources">相关资源</strong><a href="https://github.com/QL-Win/QuickLook">QuickLook ↗</a><a href="https://github.com/QL-Win/QuickLook/releases" data-en="Get QuickLook ↗">获取 QuickLook ↗</a><a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 ↗</a></div>
+</div>
+<div class="wrap fine"><span data-en="An independent QuickLook plugin. Trademarks belong to their owners.">MotionViewer 是独立开发的 QuickLook 插件。相关品牌标识归各自权利人所有。</span><a href="#top" data-en="Back to top ↑">返回顶部 ↑</a></div>
+</footer>
+</body></html>

@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html data-player="galacean" lang="zh-CN">
+<head><meta charset="utf-8"><script src="../bridge.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galacean Effects</title>
+<link rel="stylesheet" href="motion-ui.css">
+<style>
+  :root {
+    --bg: #202020;
+    --fg: #cccccc;
+    --fg-alt: #888888;
+    --accent: #e0e0e0;
+    --control-bg: rgba(30, 30, 30, 0.92);
+    --panel-bg: #202020;
+    --border: rgba(255, 255, 255, 0.12);
+    --checker-bg: #2a2a2a;
+    --checker-line: #333333;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  button { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+  }
+
+  /* Stage */
+  #stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #stage.bg-default { background: var(--bg); }
+  #stage.bg-checker {
+    background-color: var(--checker-bg);
+    background-image:
+      linear-gradient(45deg, var(--checker-line) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--checker-line) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--checker-line) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--checker-line) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+  #stage.bg-white { background: #ffffff; }
+  #stage.bg-black { background: #000000; }
+  #stage canvas { display: block; }
+
+  #zoomInfo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 20;
+    transform: translate(-50%, -50%);
+    padding: 4px 14px;
+    border-radius: 5px;
+    background: rgba(80, 80, 80, 0.9);
+    color: #ffffff;
+    font-size: 18px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  /* Icons and compact buttons, matching the existing QuickLook plugin family */
+
+  .btn.pinned {
+    background: rgba(255, 255, 255, 0.18);
+    color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .btn:disabled:hover { background: transparent; }
+
+  /* Top-right icon bar */
+
+  /* Options popup */
+  #optsMenu {
+    position: absolute;
+    top: 36px;
+    right: 8px;
+    width: 224px;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 22;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--control-bg);
+    color: var(--fg);
+    font-size: 11px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .opt-pill {
+    padding: 2px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--fg-alt);
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .opt-pill:hover { color: var(--fg); border-color: rgba(255, 255, 255, 0.3); }
+  .opt-pill.active { background: rgba(255, 255, 255, 0.16); color: var(--accent); border-color: var(--accent); }
+
+  /* Unified Info & Performance overlay (bottom-right, resizable/draggable) */
+  #perfOverlay {
+    position: absolute;
+    bottom: 42px;
+    right: 10px;
+    width: 280px;
+    min-width: 232px;
+    max-width: 420px;
+    min-height: 200px;
+    max-height: calc(100% - 82px);
+    background: rgba(16, 16, 16, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #f4f4f4;
+    font-size: 10px;
+    font-family: "Segoe UI", sans-serif;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.85);
+    z-index: 18;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.18s ease;
+  }
+
+  #perfResizeHandle::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 6px;
+    height: 6px;
+    border-top: 2px solid rgba(255, 255, 255, 0.75);
+    border-left: 2px solid rgba(255, 255, 255, 0.75);
+    border-top-left-radius: 1px;
+  }
+
+  #perfDot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #66bb6a;
+    margin-right: 5px;
+    vertical-align: middle;
+    box-shadow: 0 0 4px rgba(102, 187, 106, 0.7);
+  }
+
+  #perfHeader > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #perfFrameLabel {
+    font-family: Consolas, "Segoe UI", monospace;
+    font-weight: 400;
+    color: #e8e8e8;
+    white-space: nowrap;
+  }
+  #btnCopyPerf {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.55);
+    cursor: pointer;
+    font-size: 10px;
+    padding: 1px 3px;
+    border-radius: 3px;
+    font-family: "Segoe MDL2 Assets", "Segoe Fluent Icons";
+  }
+  #btnCopyPerf:hover { color: #ffffff; background: rgba(255, 255, 255, 0.12); }
+  #perfDragGrip {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+    letter-spacing: -1px;
+    cursor: grab;
+    transition: color 0.15s;
+  }
+
+  #perfMetaGrid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px 8px;
+    margin-bottom: 6px;
+    padding: 2px 2px 6px 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    flex-shrink: 0;
+  }
+
+  .pm-k { font-size: 9px; color: #cccccc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pm-v { font-size: 11px; font-weight: 600; color: #ffffff; font-family: Consolas, "Segoe UI", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pm-sub {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 9px;
+    color: #dcdcdc;
+    padding-top: 2px;
+    min-width: 0;
+  }
+  .pm-sub span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #perfChart {
+    width: 100%;
+    flex: 1;
+    min-height: 28px;
+    display: block;
+    background: transparent;
+    border-radius: 2px;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+  }
+  .perf-row {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr 1fr;
+    gap: 2px;
+    line-height: 1.45;
+    flex-shrink: 0;
+    font-family: Consolas, "Segoe UI", monospace;
+    font-size: 9.5px;
+  }
+  .perf-row .p-name { color: #d0d0d0; font-family: "Segoe UI", sans-serif; }
+
+  #pFpsLabel { color: #66bb6a; }
+  #pRenderLabel { color: #0096D8; }
+  #pIntervalLabel { color: #DDB259; }
+
+  /* File structure panel */
+  #structPanel {
+    position: absolute;
+    top: 36px;
+    right: 8px;
+    bottom: 42px;
+    width: 352px;
+    min-width: 260px;
+    max-width: 540px;
+    background: var(--control-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--fg);
+    font-size: 11px;
+    z-index: 21;
+    display: none;
+    flex-direction: column;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  #structResizeL:hover { background: rgba(255, 255, 255, 0.18); border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+  .struct-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+  #structTitle { flex-shrink: 0; font-size: 12px; white-space: nowrap; }
+  #structSearch {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 8px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    color: var(--fg);
+    font-size: 11px;
+    outline: none;
+    user-select: text;
+  }
+
+  #btnStructClose:hover { background: rgba(255, 255, 255, 0.1); color: var(--fg); }
+  .struct-header {
+    display: grid;
+    grid-template-columns: 1fr 62px 70px 54px;
+    gap: 6px;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 10px;
+    color: var(--fg-alt);
+    flex-shrink: 0;
+  }
+
+  .struct-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
+  .s-row {
+    display: grid;
+    grid-template-columns: 1fr 62px 70px 54px;
+    gap: 6px;
+    align-items: center;
+    min-height: 26px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    margin-bottom: 1px;
+    transition: background 0.12s;
+  }
+  .s-row:hover { background: rgba(255, 255, 255, 0.07); }
+  .s-row.selected { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+
+  .s-type {
+    font-size: 9px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #b8c4d0;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  .s-type.t-comp { background: rgba(118, 185, 237, 0.16); color: #bfe2ff; }
+  .s-type.t-item { background: rgba(224, 179, 111, 0.14); color: #e6c48f; }
+  .s-type.t-image { background: rgba(78, 201, 176, 0.14); color: #4ec9b0; }
+  .s-type.t-bin { background: rgba(218, 112, 214, 0.15); color: #e28ce0; }
+  .s-type.t-animation { background: rgba(240, 128, 128, 0.14); color: #ef9a9a; }
+  .s-type.t-material { background: rgba(144, 202, 249, 0.14); color: #90caf9; }
+  .s-type.t-plugin { background: rgba(255, 204, 128, 0.14); color: #ffcc80; }
+  .s-num {
+    text-align: right;
+    font-family: Consolas, monospace;
+    font-size: 10px;
+    color: var(--fg-alt);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .s-detail {
+    margin: 0 2px 4px 2px;
+    padding: 6px 8px;
+    border-left: 2px solid var(--accent);
+    border-radius: 0 5px 5px 0;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .s-detail-json {
+    margin: 0;
+    max-height: 168px;
+    overflow: auto;
+    color: var(--fg);
+    font: 10px/1.45 Consolas, "Segoe UI", monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+    user-select: text;
+  }
+  .s-detail-json::-webkit-scrollbar { width: 4px; }
+  .s-detail-json::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
+  .struct-footer {
+    padding: 6px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 10px;
+    color: var(--fg-alt);
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    max-height: 64px;
+    overflow: auto;
+  }
+  .sf-tag {
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--fg);
+    font-size: 10px;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Background picker */
+  #colorPicker {
+    position: absolute;
+    top: 36px;
+    right: 8px;
+    z-index: 21;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 4px;
+    background: var(--control-bg);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+
+  .swatch {
+    width: 20px;
+    height: 20px;
+    border: 1px solid rgba(128, 128, 128, 0.45);
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .swatch[data-bg="default"] { background: var(--bg); }
+  .swatch[data-bg="checker"] {
+    background: repeating-conic-gradient(#e0e0e0 0% 25%, #ffffff 0% 50%) 50% / 8px 8px;
+  }
+  .swatch[data-bg="white"] { background: #ffffff; }
+  .swatch[data-bg="black"] { background: #000000; }
+  #customColor {
+    width: 100%;
+    height: 28px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    background: transparent;
+  }
+
+  /* Loading / error overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #loadingOverlay {
+    background: transparent;
+    color: var(--fg-alt);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  #errorOverlay { background: rgba(0, 0, 0, 0.45); }
+  .error-card {
+    width: min(460px, calc(100% - 32px));
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--control-bg);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    text-align: left;
+  }
+  .error-title {
+    margin-bottom: 6px;
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .error-hint {
+    margin-bottom: 10px;
+    color: var(--fg-alt);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .error-message {
+    max-height: 110px;
+    overflow: auto;
+    padding: 8px 10px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.30);
+    color: #d9a09a;
+    font: 11px/1.55 Consolas, "Segoe UI", monospace;
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+  }
+  .retry-btn {
+    margin-top: 12px;
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--panel-bg);
+    color: var(--fg);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .retry-btn:hover { background: rgba(128, 128, 128, 0.22); }
+
+  /* Bottom control bar */
+
+  #progressWrap {
+    --progress: 0;
+    position: relative;
+    flex: 1;
+    height: 10px;
+    margin: 0 6px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  #progressBg {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 50%;
+    height: 1px;
+    transform: translateY(-50%);
+    background: rgba(128, 128, 128, 0.4);
+  }
+  #progressFill {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    width: calc((100% - 20px) * var(--progress));
+    height: 1px;
+    transform: translateY(-50%);
+    background: var(--fg);
+  }
+  #progressThumb {
+    position: absolute;
+    left: calc(10px + (100% - 20px) * var(--progress));
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--fg);
+    border-radius: 50%;
+    background: transparent;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s;
+    z-index: 2;
+    pointer-events: none;
+  }
+  #progressWrap:hover #progressThumb,
+  #progressWrap.dragging #progressThumb { opacity: 1; }
+  #progressWrap.dragging #progressThumb { background: var(--fg); }
+  #progressWrap:hover #progressFill,
+  #progressWrap:hover #progressBg { height: 2px; }
+  #seek {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  #time {
+    flex-shrink: 0;
+    min-width: 96px;
+    color: var(--fg);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .speed-btn {
+    width: 32px;
+    color: var(--fg-alt);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .speed-btn:hover { color: var(--fg); }
+
+  #volumeLayer {
+    position: absolute;
+    bottom: 32px;
+    right: 40px;
+    width: 130px;
+    height: 32px;
+    z-index: 26;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--control-bg);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  #volumeSlider {
+    width: 110px;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(128, 128, 128, 0.35);
+    outline: none;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  #toast {
+    position: absolute;
+    bottom: 44px;
+    left: 50%;
+    z-index: 30;
+    transform: translateX(-50%);
+    padding: 6px 16px;
+    border-radius: 4px;
+    background: rgba(80, 80, 80, 0.95);
+    color: #ffffff;
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  @media (max-width: 560px) {
+    #time { min-width: 82px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage" class="bg-default"></div>
+  <div id="zoomInfo"></div>
+
+  <div id="topBar"></div>
+
+  <div id="optsMenu">
+    <div class="opt-row">
+      <label data-i18n="OPT_Loop">Loop</label>
+      <input type="checkbox" id="chkLoop" class="opt-chk" checked>
+    </div>
+    <div class="opt-row">
+      <label data-i18n="OPT_MaxFps">Max FPS</label>
+      <div class="opt-pills" id="grpMaxFps">
+        <button class="opt-pill" type="button" data-fps="24">24</button>
+        <button class="opt-pill" type="button" data-fps="30">30</button>
+        <button class="opt-pill active" type="button" data-fps="60">60</button>
+      </div>
+    </div>
+    <div class="opt-row">
+      <label data-i18n="OPT_ContentMode">Fit Mode</label>
+      <div class="opt-pills" id="grpFitMode">
+        <button class="opt-pill active" type="button" data-fit="fit" data-i18n="SCALE_Fit">Fit</button>
+        <button class="opt-pill" type="button" data-fit="zoom" data-i18n="SCALE_Zoom">Crop</button>
+        <button class="opt-pill" type="button" data-fit="fill" data-i18n="SCALE_Fill">Stretch</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="structPanel">
+    <div id="structResizeL"></div>
+    <div class="struct-top"></div>
+    <div class="struct-header" id="structHeader">
+      <div class="struct-col" data-sort="name" id="colName">Name / Key</div>
+      <div class="struct-col" data-sort="type" id="colType">Type</div>
+      <div class="struct-col num" data-sort="size" id="colSize">Size</div>
+      <div class="struct-col num" data-sort="bytes" id="colBytes">Bytes</div>
+    </div>
+    <div class="struct-body" id="structBody"></div>
+    <div class="struct-footer" id="structFooter">Tip: click headers to sort, double-click a row for details</div>
+  </div>
+
+  <div id="perfOverlay" data-metrics="Fps Render Interval"></div>
+
+  <div id="colorPicker">
+    <div class="colorSwatches">
+    </div>
+  </div>
+
+  <div class="overlay" id="loadingOverlay">
+    <div id="loadingText" data-i18n="STATUS_Loading">Loading scene...</div>
+  </div>
+
+  <div class="overlay hidden" id="errorOverlay">
+    <div class="error-card">
+      <div class="error-title" data-i18n="STATUS_ErrorTitle">Unable to preview</div>
+      <div class="error-hint" data-i18n="STATUS_ErrorHint">The scene could not be loaded.</div>
+      <div class="error-message" id="errorMessage"></div>
+      <button class="retry-btn" id="btnRetry" type="button" data-i18n="BTN_Retry">Retry</button>
+    </div>
+  </div>
+
+  <div id="controls"><button class="btn speed-btn" id="btnSpeed" type="button">
+      <span id="speedText">1x</span>
+    </button></div>
+
+  <div id="volumeLayer"></div>
+
+  <div id="toast"></div>
+</div>
+
+<script src="motion-layout.js" data-features="range dualPlay"></script>
+    <script src="motion-ui.js"></script>
+    <script src="motion-interactions.js"></script>
+<script>
+(function () {
+  'use strict';
+  var OrigAudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!OrigAudioContext) return;
+  var currentVolume = 1;
+  var records = [];
+
+  function patchContext(ctx) {
+    var origCreateGain = ctx.createGain.bind(ctx);
+    var master = origCreateGain();
+    master.gain.value = currentVolume;
+    master.connect(ctx.destination);
+    ctx.createGain = function () {
+      var gain = origCreateGain();
+      var origConnect = gain.connect.bind(gain);
+      gain.connect = function (dest) {
+        if (dest === ctx.destination) return origConnect(master);
+        return origConnect.apply(null, arguments);
+      };
+      return gain;
+    };
+    records.push({ ctx: ctx, master: master });
+  }
+
+  function WrappedAudioContext() {
+    var ctx = new OrigAudioContext(...arguments);
+    patchContext(ctx);
+    return ctx;
+  }
+  WrappedAudioContext.prototype = OrigAudioContext.prototype;
+  try { Object.setPrototypeOf(WrappedAudioContext, OrigAudioContext); } catch (err) { /* ignore */ }
+  window.AudioContext = WrappedAudioContext;
+  if (window.webkitAudioContext) window.webkitAudioContext = WrappedAudioContext;
+
+  window.__galaceanAudio = {
+    setVolume: function (value) {
+      currentVolume = Math.max(0, Math.min(1, Number(value) || 0));
+      for (var i = 0; i < records.length; i++) {
+        try {
+          var gain = records[i].master.gain;
+          if (gain.setTargetAtTime) {
+            gain.setTargetAtTime(currentVolume, records[i].ctx.currentTime || 0, 0.01);
+          } else {
+            gain.value = currentVolume;
+          }
+        } catch (err) {
+          try { records[i].master.gain.value = currentVolume; } catch (err2) { /* ignore */ }
+        }
+      }
+      try {
+        document.querySelectorAll('audio,video').forEach(function (el) {
+          try { el.volume = currentVolume; } catch (err) { /* ignore */ }
+        });
+      } catch (err) { /* ignore */ }
+      return currentVolume;
+    },
+    getVolume: function () { return currentVolume; }
+  };
+})();
+</script>
+<script src="effects.min.js"></script>
+<script src="plugin-dom-content.min.js"></script>
+<script src="plugin-ffd.min.js"></script>
+<script src="plugin-gui.min.js"></script>
+<script src="plugin-ktx2.min.js"></script>
+<script src="plugin-model.min.js"></script>
+<script src="plugin-multimedia.min.js"></script>
+<script src="plugin-orientation-transformer.min.js"></script>
+<script src="plugin-rich-text.min.js"></script>
+<script src="plugin-spine.min.js"></script>
+<script src="perf-profiler.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const $ = function (id) { return document.getElementById(id); };
+  const SPEEDS = [0.5, 1, 1.5, 2];
+  const RUNTIME_VERSION = '2.11.2';
+  const FRAME_STEP = 1 / 60;
+  const PERF_FPS_SAMPLES = 64;
+  const PERF_RENDER_COLOR = '#0096D8';
+  const PERF_WARN_COLOR = '#E00F42';
+  const ICON_PLAY = '\uE768';
+  const ICON_PAUSE = '\uE769';
+  const ICON_LOOP_ON = '\uE777';
+  const ICON_LOOP_OFF = '\uE8D8';
+  const SAFE_TOP = 36, SAFE_BOTTOM = 42, SAFE_SIDE = 8, MIN_PERF_W = 232, MIN_PERF_H = 200;
+
+  const els = {
+    stage: $('stage'),
+    zoomInfo: $('zoomInfo'),
+    topBar: $('topBar'),
+    btnStruct: $('btnStruct'),
+    btnMeta: $('btnMeta'),
+    btnSave: $('btnSave'),
+    btnBg: $('btnBg'),
+    btnOpts: $('btnOpts'),
+    optsMenu: $('optsMenu'),
+    chkLoop: $('chkLoop'),
+    grpMaxFps: $('grpMaxFps'),
+    grpFitMode: $('grpFitMode'),
+    structPanel: $('structPanel'),
+    structResizeL: $('structResizeL'),
+    structTitle: $('structTitle'),
+    structSearch: $('structSearch'),
+    btnStructClose: $('btnStructClose'),
+    structHeader: $('structHeader'),
+    structBody: $('structBody'),
+    structFooter: $('structFooter'),
+    colName: $('colName'),
+    colType: $('colType'),
+    colSize: $('colSize'),
+    colBytes: $('colBytes'),
+    perfOverlay: $('perfOverlay'),
+    perfResizeHandle: $('perfResizeHandle'),
+    perfResizeL: $('perfResizeL'),
+    perfResizeT: $('perfResizeT'),
+    perfHeader: $('perfHeader'),
+    perfDot: $('perfDot'),
+    perfTitle: $('perfTitle'),
+    perfFrameLabel: $('perfFrameLabel'),
+    btnCopyPerf: $('btnCopyPerf'),
+    perfMetaGrid: $('perfMetaGrid'),
+    perfChart: $('perfChart'),
+    pFpsLabel: $('pFpsLabel'),
+    pRenderLabel: $('pRenderLabel'),
+    pIntervalLabel: $('pIntervalLabel'),
+    pFpsCur: $('pFpsCur'),
+    pFpsAvg: $('pFpsAvg'),
+    pFpsMin: $('pFpsMin'),
+    pRenderCur: $('pRenderCur'),
+    pRenderAvg: $('pRenderAvg'),
+    pRenderMax: $('pRenderMax'),
+    pIntervalCur: $('pIntervalCur'),
+    pIntervalAvg: $('pIntervalAvg'),
+    pIntervalMax: $('pIntervalMax'),
+    colorPicker: $('colorPicker'),
+    customColor: $('customColor'),
+    loadingOverlay: $('loadingOverlay'),
+    loadingText: $('loadingText'),
+    errorOverlay: $('errorOverlay'),
+    errorMessage: $('errorMessage'),
+    btnRetry: $('btnRetry'),
+    btnPlay: $('btnPlay'),
+    iconPlay: $('iconPlay'),
+    iconPause: $('iconPause'),
+    btnPrevFrame: $('btnPrevFrame'),
+    btnNextFrame: $('btnNextFrame'),
+    btnLoop: $('btnLoop'),
+    loopIcon: $('loopIcon'),
+    btnSpeed: $('btnSpeed'),
+    btnMute: $('btnMute'),
+    volumeIcon: $('volumeIcon'),
+    volumeLayer: $('volumeLayer'),
+    volumeSlider: $('volumeSlider'),
+    speedText: $('speedText'),
+    timeText: $('time'),
+    progressWrap: $('progressWrap'),
+    seek: $('seek'),
+    toast: $('toast')
+  };
+
+  const state = {
+    player: null,
+    composition: null,
+    json: null,
+    meta: null,
+    structureRows: [],
+    selectedRow: null,
+    expandedDetailId: null,
+    duration: 0,
+    speedIndex: 1,
+    bg: 'default',
+    volume: 1,
+    muted: false,
+    dragging: false,
+    aspect: 0,
+    lang: 'zh',
+    translations: {},
+    lastPayload: null,
+    hasError: false,
+    loaded: false,
+    looping: true,
+    fitMode: 'fit',
+    maxFps: 60,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    panning: false,
+    panStartX: 0,
+    panStartY: 0,
+    metaPinned: false,
+    structVisible: false,
+    perfVisible: false,
+    perfProfiler: null,
+    perfFpsSamples: [],
+    perfIntervalSamples: [],
+    perfLastDrawUs: 0,
+    perfLastIntervalMs: 0,
+    perfLastTickTs: 0,
+    perfLastUiUpdate: 0,
+    currentFps: 0,
+    structSort: { key: null, dir: 0 },
+    structFilter: '',
+    structResize: { active: false, startX: 0, origW: 0 },
+    perfDrag: { active: false, startX: 0, startY: 0, origLeft: 0, origTop: 0 },
+    perfResize: { mode: '', startX: 0, startY: 0, origW: 0, origH: 0, rightX: 0, bottomY: 0 },
+    structRequestId: 0
+  };
+
+  function t(key) {
+    const entry = state.translations && state.translations[key];
+    if (!entry) return key;
+    return entry[state.lang] || entry.en || entry.zh || key;
+  }
+
+  function escapeHtml(value) { return MotionUI.escapeHtml(value); }
+
+  function clamp(value, lo, hi) {
+    return Math.max(lo, Math.min(hi, value));
+  }
+
+  function formatTime(seconds) { return MotionUI.formatTime(seconds); }
+
+  function formatDuration(seconds) {
+    return formatTime(seconds);
+  }
+
+  function formatSeconds(seconds) {
+    const value = Number(seconds) || 0;
+    return value > 0 ? value.toFixed(2) + 's' : '-';
+  }
+
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value <= 0) return '-';
+    if (value < 1024) return value + ' B';
+    if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
+    if (value < 1024 * 1024 * 1024) return (value / 1024 / 1024).toFixed(2) + ' MB';
+    return (value / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  function formatBytesCompact(bytes) {
+    const value = Number(bytes) || 0;
+    if (value <= 0) return '-';
+    if (value >= 1048576) return (value / 1048576).toFixed(2) + 'M';
+    if (value >= 1024) return (value / 1024).toFixed(1) + 'K';
+    return value + 'B';
+  }
+
+  function formatResolution(width, height) {
+    if (!width || !height) return '—';
+    return Math.round(width) + '×' + Math.round(height);
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      const key = el.getAttribute('data-i18n');
+      if (key) el.textContent = t(key);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(function (el) {
+      const key = el.getAttribute('data-i18n-title');
+      if (key) el.title = t(key);
+    });
+    els.structTitle.textContent = t('STRUCT_Title');
+    els.structSearch.placeholder = t('STRUCT_Search');
+    els.structFooter.textContent = t('STRUCT_Hint');
+    els.perfTitle.textContent = t('PERF_Title');
+    els.btnCopyPerf.title = t('BTN_CopyMeta');
+    els.pFpsLabel.textContent = t('PERF_FPS');
+    els.pRenderLabel.textContent = t('PERF_Render');
+    els.pIntervalLabel.textContent = t('PERF_Interval');
+    updatePlayButton();
+    updateSpeedLabel();
+    updateLoopButton();
+    updateSortHeaders();
+    renderPerfMeta();
+    if (state.structVisible) refreshStructure();
+  }
+
+  function applyHost(host) {
+    if (!host || typeof host !== 'object') return;
+    if (host.theme) {
+      const theme = host.theme;
+      const root = document.documentElement.style;
+      if (theme.bg) root.setProperty('--bg', theme.bg);
+      if (theme.elevated) root.setProperty('--panel-bg', theme.elevated);
+      if (theme.fg) root.setProperty('--fg', theme.fg);
+      if (theme.muted) root.setProperty('--fg-alt', theme.muted);
+      if (theme.accent) root.setProperty('--accent', theme.accent);
+      if (theme.border) root.setProperty('--border', theme.border);
+      if (theme.controlBg) root.setProperty('--control-bg', theme.controlBg);
+      if (theme.checkerBg) root.setProperty('--checker-bg', theme.checkerBg);
+      if (theme.checkerLine) root.setProperty('--checker-line', theme.checkerLine);
+    }
+    if (host.lang) state.lang = host.lang;
+    if (host.translations) state.translations = host.translations;
+    if (host.theme && host.theme.fg) {
+      document.body.style.color = host.theme.fg;
+      document.body.style.background = host.theme.bg || '';
+    }
+    applyI18n();
+  }
+
+  function postToHost(type, extra) {
+    try {
+      if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
+        const data = Object.assign({ type: type }, extra || {});
+        window.chrome.webview.postMessage(data);
+      }
+    } catch (err) {
+      // ignore host bridge errors
+    }
+  }
+
+  function showToast(message) { MotionUI.toast(message); }
+
+  function showLoading(message) {
+    els.loadingText.textContent = message || t('STATUS_Loading');
+    els.loadingOverlay.classList.remove('hidden');
+    els.errorOverlay.classList.add('hidden');
+    state.hasError = false;
+  }
+
+  function showError(message) {
+    if (state.hasError && !els.errorOverlay.classList.contains('hidden')) return;
+    state.hasError = true;
+    state.loaded = false;
+    els.loadingOverlay.classList.add('hidden');
+    els.errorMessage.textContent = message || 'Unknown error';
+    els.errorOverlay.classList.remove('hidden');
+    postToHost('error', { message: message || 'Unknown error' });
+    updateControlsEnabled();
+  }
+
+  function hideOverlays() {
+    els.loadingOverlay.classList.add('hidden');
+    els.errorOverlay.classList.add('hidden');
+  }
+
+  function cleanupPlayer() {
+    state.loaded = false;
+    state.composition = null;
+    const oldPlayer = state.player;
+    state.player = null;
+    state.aspect = 0;
+    if (state.perfProfiler) state.perfProfiler.reset(0);
+    if (oldPlayer) {
+      try { oldPlayer.dispose(); } catch (err) { /* ignore */ }
+    }
+    els.stage.innerHTML = '';
+    els.zoomInfo.style.opacity = '0';
+    state.zoom = 1;
+    state.panX = 0;
+    state.panY = 0;
+    state.panning = false;
+  }
+
+  function extractMeta(json, payload) {
+    const compositions = Array.isArray(json.compositions) ? json.compositions : [];
+    let comp = null;
+    if (json.compositionId) {
+      comp = compositions.find(function (item) { return item && item.id === json.compositionId; }) || null;
+    }
+    if (!comp && compositions.length) comp = compositions[0] || {};
+    comp = comp || {};
+
+    const preview = Array.isArray(comp.previewSize) ? comp.previewSize : null;
+    const pv = json.playerVersion && typeof json.playerVersion === 'object' ? json.playerVersion : {};
+    let pluginList = [];
+    if (Array.isArray(json.plugins)) {
+      pluginList = json.plugins.filter(Boolean).map(function (p) {
+        return typeof p === 'string' ? p : (p && (p.name || p.id)) || String(p);
+      });
+    } else if (typeof json.plugins === 'string' && json.plugins.trim()) {
+      pluginList = json.plugins.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+
+    return {
+      name: String(comp.name || payload.fileName || 'Scene').trim(),
+      width: (preview && preview[0]) || comp.width || null,
+      height: (preview && preview[1]) || comp.height || null,
+      duration: Number(comp.duration) || 0,
+      sceneVersion: pv.web || pv.native || '',
+      sceneType: json.version != null ? String(json.version) : '',
+      images: Array.isArray(json.images) ? json.images.length : 0,
+      plugins: pluginList.join(', '),
+      pluginList: pluginList,
+      fileName: payload.fileName || '',
+      fileSize: Number(payload.fileSize) || 0,
+      sourceType: payload.sourceType || 'json'
+    };
+  }
+
+  function renderPerfMeta() {
+    if (!els.perfMetaGrid) return;
+    const meta = state.meta;
+    if (!meta) {
+      els.perfMetaGrid.innerHTML =
+        '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Resolution')) + '</span><span class="pm-v">-</span></div>' +
+        '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Duration')) + '</span><span class="pm-v">-</span></div>' +
+        '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Runtime')) + '</span><span class="pm-v">GE ' + RUNTIME_VERSION + '</span></div>' +
+        '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_FileSize')) + '</span><span class="pm-v">-</span></div>';
+      return;
+    }
+    const src = meta.sourceType === 'zip' ? t('SRC_ZIP') : t('SRC_JSON');
+    els.perfMetaGrid.innerHTML =
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Resolution')) + '</span><span class="pm-v">' + escapeHtml(formatResolution(meta.width, meta.height)) + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Duration')) + '</span><span class="pm-v">' + escapeHtml(formatDuration(state.duration || meta.duration)) + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Images')) + '</span><span class="pm-v">' + escapeHtml(String(meta.images || 0)) + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_FileSize')) + '</span><span class="pm-v">' + escapeHtml(formatBytes(meta.fileSize)) + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Runtime')) + '</span><span class="pm-v">GE ' + RUNTIME_VERSION + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_SceneVersion')) + '</span><span class="pm-v">' + escapeHtml(meta.sceneVersion || '-') + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Source')) + '</span><span class="pm-v">' + escapeHtml(src) + '</span></div>' +
+      '<div class="pm-cell"><span class="pm-k">' + escapeHtml(t('INFO_Plugins')) + '</span><span class="pm-v">' + escapeHtml(meta.plugins || '-') + '</span></div>' +
+      '<div class="pm-sub"><span title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</span><span>' + escapeHtml(meta.sceneType ? 'v' + meta.sceneType : '') + '</span></div>';
+  }
+
+  function resetPerfState() {
+    if (state.perfProfiler) state.perfProfiler.reset(0);
+    state.perfFpsSamples = [];
+    state.perfIntervalSamples = [];
+    state.perfLastDrawUs = 0;
+    state.perfLastIntervalMs = 0;
+    state.perfLastTickTs = 0;
+    state.perfLastUiUpdate = 0;
+    state.currentFps = 0;
+    els.pFpsCur.textContent = '0';
+    els.pFpsCur.style.color = '';
+    els.pFpsAvg.textContent = t('PERF_Avg') + ' 0';
+    els.pFpsMin.textContent = t('PERF_Min') + ' 0';
+    els.pRenderCur.textContent = '0 μs';
+    els.pRenderAvg.textContent = t('PERF_Avg') + ' 0';
+    els.pRenderMax.textContent = t('PERF_Max') + ' 0';
+    els.pIntervalCur.textContent = '0 ms';
+    els.pIntervalAvg.textContent = t('PERF_Avg') + ' 0';
+    els.pIntervalMax.textContent = t('PERF_Max') + ' 0';
+    els.perfDot.style.background = '#66bb6a';
+    els.perfDot.style.boxShadow = '0 0 4px rgba(102,187,106,0.7)';
+    if (state.perfProfiler) state.perfProfiler.draw();
+  }
+
+  function hookPerfProfiler(player) {
+    if (!player || !player.engine || player.engine.__galaceanPerfHooked) return;
+    const engine = player.engine;
+    if (typeof engine.onDraw === 'function') {
+      const origOnDraw = engine.onDraw.bind(engine);
+      engine.onDraw = function () {
+        const t0 = performance.now();
+        try {
+          origOnDraw();
+        } finally {
+          state.perfLastDrawUs = Math.max(0, (performance.now() - t0) * 1000);
+        }
+      };
+    }
+    engine.__galaceanPerfHooked = true;
+    if (player.ticker && typeof player.ticker.add === 'function') {
+      player.ticker.add(function (dt) { onPlayerTick(dt); });
+    }
+  }
+
+  function onPlayerTick(dt) {
+    if (!state.loaded || state.hasError || !state.composition) return;
+    const now = performance.now();
+    const dtMs = Number(dt) || (state.perfLastTickTs ? now - state.perfLastTickTs : 0);
+    state.perfLastTickTs = now;
+    let playing = false;
+    try { playing = !state.composition.getPaused(); } catch (err) { playing = false; }
+    if (playing && dtMs > 0 && dtMs < 1000) {
+      state.perfLastIntervalMs = dtMs;
+      const fps = Math.round(1000 / dtMs);
+      if (fps > 0 && fps <= 240) {
+        state.currentFps = fps;
+        state.perfFpsSamples.push(fps);
+        if (state.perfFpsSamples.length > PERF_FPS_SAMPLES) state.perfFpsSamples.shift();
+      }
+      state.perfIntervalSamples.push(dtMs);
+      if (state.perfIntervalSamples.length > PERF_FPS_SAMPLES) state.perfIntervalSamples.shift();
+    }
+    if (state.perfProfiler && state.duration > 0) {
+      let time = 0;
+      try { time = Number(state.composition.time) || 0; } catch (err) { time = 0; }
+      const pos = clamp(time / state.duration, 0, 0.999999);
+      const bucket = Math.round(pos * 240);
+      state.perfProfiler.recordAt(bucket, pos, { r: state.perfLastDrawUs });
+    }
+    if (state.perfVisible && now - state.perfLastUiUpdate > 120) {
+      state.perfLastUiUpdate = now;
+      updatePerfDisplay();
+    }
+  }
+
+  function updatePerfDisplay() {
+    if (!state.perfProfiler) return;
+    const stats = state.perfProfiler.getStats();
+    const rs = stats.series.r || { cur: 0, avg: 0, max: 0 };
+    let sumFps = 0, minFps = 999, fn = state.perfFpsSamples.length;
+    for (let i = 0; i < fn; i++) {
+      sumFps += state.perfFpsSamples[i];
+      if (state.perfFpsSamples[i] < minFps) minFps = state.perfFpsSamples[i];
+    }
+    const avgFps = fn ? Math.round(sumFps / fn) : 0;
+    els.pFpsCur.textContent = String(state.currentFps || 0);
+    els.pFpsCur.style.color = state.currentFps >= 48 ? '#66bb6a' : (state.currentFps >= 30 ? '#ffca28' : '#ef5350');
+    els.pFpsAvg.textContent = t('PERF_Avg') + ' ' + avgFps;
+    els.pFpsMin.textContent = t('PERF_Min') + ' ' + (fn ? minFps : 0);
+    els.pRenderCur.textContent = Math.round(rs.cur) + ' μs';
+    els.pRenderAvg.textContent = t('PERF_Avg') + ' ' + Math.round(rs.avg);
+    els.pRenderMax.textContent = t('PERF_Max') + ' ' + Math.round(rs.max);
+
+    let sumInt = 0, maxInt = 0;
+    const inN = state.perfIntervalSamples.length;
+    for (let j = 0; j < inN; j++) {
+      const iv = state.perfIntervalSamples[j];
+      sumInt += iv;
+      if (iv > maxInt) maxInt = iv;
+    }
+    els.pIntervalCur.textContent = state.perfLastIntervalMs.toFixed(1) + ' ms';
+    els.pIntervalAvg.textContent = t('PERF_Avg') + ' ' + (inN ? (sumInt / inN).toFixed(1) : 0);
+    els.pIntervalMax.textContent = t('PERF_Max') + ' ' + maxInt.toFixed(1);
+
+    const warn = rs.cur > 16667 || (fn && avgFps < 30);
+    const dotColor = warn ? PERF_WARN_COLOR : '#66bb6a';
+    els.perfDot.style.background = dotColor;
+    els.perfDot.style.boxShadow = '0 0 4px ' + dotColor;
+    if (state.perfProfiler.hoverCol < 0 && state.composition && state.duration > 0) {
+      let time = 0;
+      try { time = Number(state.composition.time) || 0; } catch (err) { time = 0; }
+      els.perfFrameLabel.textContent = formatTime(time) + ' / ' + formatTime(state.duration);
+    }
+    state.perfProfiler.draw();
+  }
+
+  const clampPerfOverlay = MotionUI.bindPerfPanel(state.perfDrag, state.perfResize,
+    () => state.perfVisible, () => state.perfProfiler?.draw());
+
+  function toggleMetaPanel(force) {
+    state.metaPinned = typeof force === 'boolean' ? force : !state.metaPinned;
+    els.btnMeta.classList.toggle('pinned', state.metaPinned);
+    state.perfVisible = state.metaPinned;
+    els.perfOverlay.classList.toggle('show', state.perfVisible);
+    if (state.perfVisible) {
+      closeTopPopups('meta');
+      renderPerfMeta();
+      clampPerfOverlay();
+      updatePerfDisplay();
+    }
+  }
+
+  function toggleStruct(force) {
+    state.structVisible = typeof force === 'boolean' ? force : !state.structVisible;
+    if (state.structVisible) closeTopPopups('struct');
+    els.btnStruct.classList.toggle('pinned', state.structVisible);
+    els.structPanel.classList.toggle('show', state.structVisible);
+    if (state.structVisible) refreshStructure();
+  }
+
+  function closeTopPopups(keep) {
+    if (keep !== 'meta' && state.metaPinned) toggleMetaPanel(false);
+    if (keep !== 'struct' && state.structVisible) toggleStruct(false);
+    if (keep !== 'opts') els.optsMenu.classList.remove('show');
+    if (keep !== 'bg') els.colorPicker.classList.remove('show');
+  }
+
+  function toggleBgPicker(force) {
+    const willOpen = typeof force === 'boolean' ? force : !els.colorPicker.classList.contains('show');
+    if (willOpen) closeTopPopups('bg');
+    els.colorPicker.classList.toggle('show', willOpen);
+    els.btnBg.classList.toggle('active', willOpen);
+  }
+
+  function toggleOptions(force) {
+    const willOpen = typeof force === 'boolean' ? force : !els.optsMenu.classList.contains('show');
+    if (willOpen) closeTopPopups('opts');
+    els.optsMenu.classList.toggle('show', willOpen);
+    els.btnOpts.classList.toggle('active', willOpen);
+  }
+
+  function setBackground(value) {
+    state.bg = value || 'default';
+    els.stage.className = '';
+    els.stage.style.background = '';
+    if (state.bg === 'checker') {
+      els.stage.classList.add('bg-checker');
+    } else if (state.bg === 'white') {
+      els.stage.classList.add('bg-white');
+    } else if (state.bg === 'black') {
+      els.stage.classList.add('bg-black');
+    } else if (/^#[0-9a-f]{6}$/i.test(state.bg)) {
+      els.stage.style.background = state.bg;
+      els.customColor.value = state.bg;
+    } else {
+      els.stage.classList.add('bg-default');
+    }
+  }
+
+  function applyFitMode() {
+    if (!state.player) return;
+    try {
+      const width = Math.max(1, els.stage.clientWidth);
+      const height = Math.max(1, els.stage.clientHeight);
+      if (state.fitMode === 'fill') {
+        state.player.resizeToAspect(0, 1);
+        return;
+      }
+      if (!state.aspect) {
+        state.player.resize();
+        return;
+      }
+      if (state.fitMode === 'zoom') {
+        state.player.resizeToAspect(state.aspect, 1);
+        return;
+      }
+      const availWidth = Math.max(80, width - 24);
+      const availHeight = Math.max(80, height - 44 - 40);
+      let scale;
+      if (width / height > state.aspect) {
+        scale = Math.min(1, availHeight / height, availWidth / (height * state.aspect));
+      } else {
+        scale = Math.min(1, availWidth / width, availHeight / (width / state.aspect));
+      }
+      state.player.resizeToAspect(state.aspect, Math.max(0.01, scale));
+    } catch (err) {
+      try { state.player.resize(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function updateSeekFill() {
+    const ratio = Math.max(0, Math.min(1, Number(els.seek.value) / 1000));
+    els.progressWrap.style.setProperty('--progress', String(ratio));
+  }
+
+  function updatePlayButton() {
+    if (!els.btnPlay) return;
+    const paused = !state.composition || state.composition.getPaused();
+    els.iconPlay.classList.toggle('hidden', !paused);
+    els.iconPause.classList.toggle('hidden', paused);
+    els.btnPlay.title = paused ? t('BTN_Play') : t('BTN_Pause');
+    els.btnPlay.setAttribute('aria-label', paused ? t('BTN_Play') : t('BTN_Pause'));
+  }
+
+  function updateSpeedLabel() {
+    if (!els.speedText) return;
+    const speed = SPEEDS[state.speedIndex];
+    els.speedText.textContent = speed + 'x';
+    els.btnSpeed.title = t('BTN_Speed') + ': ' + speed + 'x';
+  }
+
+  function updateVolumeIcon() { MotionUI.volumeIcon(state.volume, state.muted); }
+
+  function applyVolume() {
+    const v = state.muted ? 0 : state.volume;
+    if (window.__galaceanAudio && typeof window.__galaceanAudio.setVolume === 'function') {
+      window.__galaceanAudio.setVolume(v);
+    }
+    updateVolumeIcon();
+    if (els.volumeSlider) els.volumeSlider.value = String(Math.round(state.volume * 100));
+  }
+
+  function showVolumeLayer() {
+    if (!els.volumeLayer) return;
+    els.volumeLayer.classList.add('show');
+    if (showVolumeLayer._timer) clearTimeout(showVolumeLayer._timer);
+    showVolumeLayer._timer = setTimeout(function () { els.volumeLayer.classList.remove('show'); }, 1500);
+  }
+
+  function updateLoopButton() {
+    els.btnLoop.classList.toggle('active', state.looping);
+    els.btnLoop.title = t('BTN_Loop') + ': ' + (state.looping ? 'ON' : 'OFF');
+    els.loopIcon.textContent = state.looping ? ICON_LOOP_ON : ICON_LOOP_OFF;
+    els.chkLoop.checked = state.looping;
+  }
+
+  function updateControlsEnabled() {
+    const disabled = !state.composition || state.hasError;
+    [els.btnPlay, els.btnPrevFrame, els.btnNextFrame, els.btnLoop, els.btnSpeed, els.btnSave, els.btnStruct, els.seek].forEach(function (el) {
+      if (el) el.disabled = disabled;
+    });
+    els.btnMeta.disabled = !state.meta && !state.loaded;
+  }
+
+  function updateControls() {
+    updateControlsEnabled();
+    updatePlayButton();
+    updateSeekFill();
+  }
+
+  async function togglePlay() {
+    if (!state.composition) return;
+    try {
+      if (state.composition.getPaused()) {
+        state.composition.resume();
+      } else {
+        state.composition.pause();
+      }
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    }
+    updatePlayButton();
+  }
+
+  function restartPlayback() {
+    if (!state.composition) return;
+    try {
+      state.composition.gotoAndPlay(0);
+      updatePlayButton();
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    }
+  }
+
+  function stepFrame(delta) {
+    if (!state.composition || !state.duration) return;
+    try {
+      const current = Number(state.composition.time) || 0;
+      const next = clamp(current + delta * FRAME_STEP, 0, Math.max(0, state.duration - 0.001));
+      state.composition.gotoAndStop(next);
+      updatePlayButton();
+      els.timeText.textContent = formatTime(next) + ' / ' + formatTime(state.duration);
+      if (state.duration > 0) {
+        els.seek.value = Math.round((next / state.duration) * 1000);
+        updateSeekFill();
+      }
+    } catch (err) { /* ignore */ }
+  }
+
+  function cycleSpeed() {
+    if (!state.composition) return;
+    state.speedIndex = (state.speedIndex + 1) % SPEEDS.length;
+    const speed = SPEEDS[state.speedIndex];
+    try { state.composition.setSpeed(speed); } catch (err) { /* ignore */ }
+    updateSpeedLabel();
+  }
+
+  function toggleLoop(force) {
+    state.looping = typeof force === 'boolean' ? force : !state.looping;
+    updateLoopButton();
+  }
+
+  function applySeek() {
+    if (!state.composition || !state.duration) return;
+    const ratio = Number(els.seek.value) / 1000;
+    const time = Math.max(0, Math.min(state.duration, state.duration * ratio));
+    try {
+      if (state.composition.getPaused()) {
+        state.composition.gotoAndStop(time);
+      } else {
+        state.composition.gotoAndPlay(time);
+      }
+    } catch (err) { /* ignore seek errors while runtime is disposing */ }
+    els.timeText.textContent = formatTime(time) + ' / ' + formatTime(state.duration);
+  }
+
+  function resetPerfUiText() {
+    els.pFpsCur.textContent = '0';
+    els.pFpsAvg.textContent = t('PERF_Avg') + ' 0';
+    els.pFpsMin.textContent = t('PERF_Min') + ' 0';
+    els.pRenderCur.textContent = '0 μs';
+    els.pRenderAvg.textContent = t('PERF_Avg') + ' 0';
+    els.pRenderMax.textContent = t('PERF_Max') + ' 0';
+    els.pIntervalCur.textContent = '0 ms';
+    els.pIntervalAvg.textContent = t('PERF_Avg') + ' 0';
+    els.pIntervalMax.textContent = t('PERF_Max') + ' 0';
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    }
+    return Promise.resolve(false);
+  }
+
+  // --- File structure panel ---
+  function typeLabel(kind) {
+    const key = 'TYPE_' + kind.charAt(0).toUpperCase() + kind.slice(1);
+    return t(key);
+  }
+
+  function safeJson(value) {
+    try {
+      const text = JSON.stringify(value, null, 2);
+      return text.length > 1800 ? text.slice(0, 1800) + '\n…' : text;
+    } catch (err) {
+      return String(value);
+    }
+  }
+
+  function updateSortHeaders() {
+    const cols = [
+      { el: els.colName, k: 'name', label: t('COL_Name') },
+      { el: els.colType, k: 'type', label: t('COL_Type') },
+      { el: els.colSize, k: 'size', label: t('COL_Size') },
+      { el: els.colBytes, k: 'bytes', label: t('COL_Bytes') }
+    ];
+    cols.forEach(function (c) {
+      if (!c.el) return;
+      const isSorted = state.structSort.key === c.k && state.structSort.dir !== 0;
+      c.el.classList.toggle('sorted', isSorted);
+      c.el.textContent = c.label + (isSorted ? (state.structSort.dir > 0 ? ' ▲' : ' ▼') : '');
+    });
+  }
+
+  function buildStructureRows(json) {
+    state.structureRows = [];
+    state.selectedRow = null;
+    state.expandedDetailId = null;
+    state.structRequestId++;
+    const requestId = state.structRequestId;
+    if (!json) return;
+
+    const rows = state.structureRows;
+    let seq = 0;
+    function nextId(kind, rawId, i) {
+      seq++;
+      return kind + '_' + (rawId != null ? String(rawId) : i != null ? String(i) : String(seq));
+    }
+    function addRow(kind, name, extra) {
+      const row = Object.assign({
+        id: nextId(kind, null, seq),
+        kind: kind,
+        typeLabel: typeLabel(kind),
+        name: String(name == null ? '' : name),
+        sizeText: '-',
+        sortSize: 0,
+        bytes: 0,
+        detail: null
+      }, extra || {});
+      if (!row.id || rows.some(function (r) { return r.id === row.id; })) row.id = nextId(kind, null, seq);
+      rows.push(row);
+      return row;
+    }
+
+    function addArray(kind, arr, nameFn, extraFn) {
+      if (!Array.isArray(arr)) return;
+      for (let i = 0; i < arr.length; i++) {
+        const item = arr[i];
+        if (item == null) continue;
+        const row = addRow(kind, nameFn(item, i), extraFn ? extraFn(item, i) : {});
+        row.detail = item;
+        if (!row.id) row.id = kind + '_' + i;
+        row.id = kind + '_' + i + '_' + (item.id != null ? String(item.id) : String(i));
+      }
+    }
+
+    const comps = Array.isArray(json.compositions) ? json.compositions : [];
+    const seenItems = {};
+    let itemSeq = 0;
+    function addItems(list) {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item || typeof item !== 'object') continue;
+        const key = item.id != null ? 'id_' + item.id : null;
+        if (key && seenItems[key]) continue;
+        if (key) seenItems[key] = true;
+        itemSeq++;
+        const row = addRow('item', item.name || item.id || ('item_' + (i + 1)), {
+          sizeText: item.duration != null ? formatSeconds(item.duration) : '-',
+          sortSize: Number(item.duration) || 0,
+          detail: item
+        });
+        row.id = 'item_' + (item.id != null ? String(item.id) : 'n' + itemSeq);
+      }
+    }
+
+    comps.forEach(function (comp, i) {
+      if (!comp || typeof comp !== 'object') return;
+      const preview = Array.isArray(comp.previewSize) ? comp.previewSize : null;
+      const w = preview ? Number(preview[0]) || 0 : 0;
+      const h = preview ? Number(preview[1]) || 0 : 0;
+      const compRow = addRow('comp', comp.name || comp.id || ('composition_' + (i + 1)), {
+        sizeText: w && h ? (w + '×' + h) : '-',
+        sortSize: w * h,
+        detail: comp
+      });
+      compRow.id = 'comp_' + i;
+      addItems(comp.items || comp.children || []);
+    });
+    if (Array.isArray(json.items)) addItems(json.items);
+
+    addArray('image', json.images, function (img, i) {
+      const url = img && img.url ? String(img.url).replace(/^\.\//, '') : (img && img.id != null ? 'image_' + img.id : 'image_' + (i + 1));
+      return url;
+    }, function (img) {
+      const tpl = img && img.template && typeof img.template === 'object' ? img.template : null;
+      const w = tpl ? Number(tpl.width) || 0 : 0;
+      const h = tpl ? Number(tpl.height) || 0 : 0;
+      return {
+        sizeText: w && h ? (w + '×' + h) : '-',
+        sortSize: w * h,
+        detail: img
+      };
+    });
+
+    addArray('texture', json.textures, function (item, i) {
+      return item && item.url ? String(item.url).replace(/^\.\//, '') : (item && item.id != null ? 'texture_' + item.id : 'texture_' + (i + 1));
+    });
+    addArray('bin', json.bins, function (item, i) {
+      return item && item.url ? String(item.url).replace(/^\.\//, '') : (item && item.id != null ? 'bin_' + item.id : 'bin_' + (i + 1));
+    });
+    addArray('animation', json.animations, function (item, i) {
+      return item && (item.name || item.id) ? String(item.name || item.id) : 'animation_' + (i + 1);
+    }, function (item) {
+      const duration = item && (item.duration != null ? item.duration : item.time);
+      return { sizeText: duration != null ? formatSeconds(duration) : '-', sortSize: Number(duration) || 0 };
+    });
+    addArray('material', json.materials, function (item, i) {
+      return item && (item.name || item.id) ? String(item.name || item.id) : 'material_' + (i + 1);
+    });
+    addArray('component', json.components, function (item, i) {
+      return item && (item.dataType || item.id) ? String(item.dataType || item.id) : 'component_' + (i + 1);
+    });
+    addArray('shader', json.shaders, function (item, i) {
+      return item && (item.name || item.id) ? String(item.name || item.id) : 'shader_' + (i + 1);
+    });
+    addArray('geometry', json.geometries, function (item, i) {
+      return item && (item.name || item.id) ? String(item.name || item.id) : 'geometry_' + (i + 1);
+    });
+    addArray('font', json.fonts, function (item, i) {
+      return item && (item.url || item.id) ? String(item.url || item.id).replace(/^\.\//, '') : 'font_' + (i + 1);
+    });
+    addArray('misc', json.miscs, function (item, i) {
+      return item && (item.dataType || item.id) ? String(item.dataType || item.id) : 'misc_' + (i + 1);
+    });
+    addArray('spine', json.spines, function (item, i) {
+      return item && item.skeleton ? 'spine_' + (i + 1) : 'spine_' + (i + 1);
+    });
+
+    if (Array.isArray(json.plugins)) {
+      json.plugins.forEach(function (p, i) {
+        const name = typeof p === 'string' ? p : (p && (p.name || p.id)) || String(p);
+        const row = addRow('plugin', name, { detail: p });
+        row.id = 'plugin_' + i;
+      });
+    }
+
+    enrichImageRows(json, requestId);
+    if (state.structVisible) refreshStructure();
+  }
+
+  function enrichImageRows(json, requestId) {
+    if (!json || !Array.isArray(json.images) || !state.lastPayload || !state.lastPayload.sceneUrl) return;
+    let base;
+    try { base = new URL(state.lastPayload.sceneUrl); } catch (err) { return; }
+    const imageRows = state.structureRows.filter(function (r) { return r.kind === 'image'; });
+    const limit = Math.min(imageRows.length, json.images.length, 120);
+    for (let i = 0; i < limit; i++) {
+      const img = json.images[i];
+      const row = imageRows[i];
+      const url = img && (img.url || img.webp);
+      if (!row || !url) continue;
+      let target;
+      try { target = new URL(String(url), base).href; } catch (err) { continue; }
+      fetch(target, { cache: 'force-cache' }).then(function (resp) {
+        if (!resp.ok) return null;
+        return resp.blob();
+      }).then(function (blob) {
+        if (!blob || requestId !== state.structRequestId) return;
+        row.bytes = blob.size || 0;
+        scheduleStructureRefresh();
+      }).catch(function () { /* ignore unavailable assets */ });
+    }
+  }
+
+  function scheduleStructureRefresh() {
+    if (!state.structVisible || scheduleStructureRefresh._pending) return;
+    scheduleStructureRefresh._pending = true;
+    requestAnimationFrame(function () {
+      scheduleStructureRefresh._pending = false;
+      if (state.structVisible) refreshStructure();
+    });
+  }
+
+  function renderStructureFooter(row) {
+    if (!row) {
+      els.structFooter.textContent = t('STRUCT_Hint');
+      return;
+    }
+    const tags = [];
+    tags.push('<span class="sf-tag" title="' + escapeHtml(row.name) + '">' + escapeHtml(row.name) + '</span>');
+    tags.push('<span class="sf-tag">' + escapeHtml(row.typeLabel) + '</span>');
+    if (row.sizeText && row.sizeText !== '-') tags.push('<span class="sf-tag">' + escapeHtml(row.sizeText) + '</span>');
+    if (row.bytes > 0) tags.push('<span class="sf-tag">' + escapeHtml(formatBytes(row.bytes)) + '</span>');
+    els.structFooter.innerHTML = tags.join('');
+  }
+
+  function refreshStructure() {
+    updateSortHeaders();
+    if (!els.structBody) return;
+    let rows = state.structureRows.slice();
+    if (state.structFilter) {
+      const f = state.structFilter;
+      rows = rows.filter(function (r) {
+        return r.name.toLowerCase().indexOf(f) >= 0 || r.typeLabel.toLowerCase().indexOf(f) >= 0;
+      });
+    }
+    const sort = state.structSort;
+    if (sort.key && sort.dir !== 0) {
+      rows.sort(function (a, b) {
+        if (sort.key === 'name') return a.name.localeCompare(b.name) * sort.dir;
+        if (sort.key === 'type') return a.kind.localeCompare(b.kind) * sort.dir;
+        if (sort.key === 'size') return (a.sortSize - b.sortSize) * sort.dir;
+        if (sort.key === 'bytes') return (a.bytes - b.bytes) * sort.dir;
+        return 0;
+      });
+    }
+    if (!rows.length) {
+      els.structBody.innerHTML = '<div style="padding:16px 10px;color:var(--fg-alt);text-align:center;">' + escapeHtml(t('STRUCT_Empty')) + '</div>';
+      return;
+    }
+    let html = '';
+    rows.forEach(function (r) {
+      const selected = state.selectedRow && state.selectedRow.id === r.id;
+      html += '<div class="s-row' + (selected ? ' selected' : '') + '" data-row-id="' + escapeHtml(r.id) + '">'
+        + '<div class="s-name" title="' + escapeHtml(r.name) + '">' + escapeHtml(r.name) + '</div>'
+        + '<div class="s-type t-' + escapeHtml(r.kind) + '" title="' + escapeHtml(r.typeLabel) + '">' + escapeHtml(r.typeLabel) + '</div>'
+        + '<div class="s-num">' + escapeHtml(r.sizeText) + '</div>'
+        + '<div class="s-num">' + escapeHtml(formatBytesCompact(r.bytes)) + '</div>'
+        + '</div>';
+      if (state.expandedDetailId === r.id) {
+        html += '<div class="s-detail"><pre class="s-detail-json">' + escapeHtml(safeJson(r.detail)) + '</pre></div>';
+      }
+    });
+    els.structBody.innerHTML = html;
+
+    els.structBody.querySelectorAll('.s-row').forEach(function (el) {
+      const rowId = el.getAttribute('data-row-id');
+      const row = rows.find(function (r) { return r.id === rowId; });
+      if (!row) return;
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        state.selectedRow = row;
+        renderStructureFooter(row);
+        refreshStructure();
+      });
+      el.addEventListener('dblclick', function (e) {
+        e.stopPropagation();
+        state.selectedRow = row;
+        state.expandedDetailId = state.expandedDetailId === row.id ? null : row.id;
+        renderStructureFooter(row);
+        refreshStructure();
+      });
+    });
+  }
+
+  // --- Load / player lifecycle ---
+  async function loadScene(payload) {
+    if (!payload || !payload.sceneUrl) return;
+    state.lastPayload = payload;
+    cleanupPlayer();
+    toggleMetaPanel(false);
+    toggleStruct(false);
+    toggleOptions(false);
+    toggleBgPicker(false);
+    state.meta = null;
+    state.json = null;
+    state.structureRows = [];
+    state.selectedRow = null;
+    state.expandedDetailId = null;
+    state.structFilter = '';
+    state.structSort = { key: null, dir: 0 };
+    els.structSearch.value = '';
+    renderPerfMeta();
+    renderStructureFooter(null);
+    showLoading(t('STATUS_Loading'));
+    updateControlsEnabled();
+    state.speedIndex = 1;
+    updateSpeedLabel();
+    resetPerfState();
+
+    try {
+      if (!window.ge || !window.ge.Player) {
+        throw new Error('Galacean Effects runtime failed to load.');
+      }
+
+      const response = await fetch(payload.sceneUrl, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error('Scene request failed: HTTP ' + response.status);
+      }
+      const json = await response.json();
+      if (!json || !Array.isArray(json.compositions)) {
+        throw new Error('Invalid Galacean Effects scene JSON.');
+      }
+      state.json = json;
+      const meta = extractMeta(json, payload);
+      state.meta = meta;
+      state.aspect = meta.width && meta.height ? Number(meta.width) / Number(meta.height) : 0;
+
+      state.player = new window.ge.Player({
+        container: els.stage,
+        interactive: true,
+        renderOptions: { willCaptureImage: true },
+        onError: function (err) {
+          console.error('[Galacean]', err);
+          if (!state.hasError) showError(err && err.message ? err.message : String(err));
+        }
+      });
+
+      const loaded = await state.player.loadScene(payload.sceneUrl, { autoplay: true, reusable: true });
+      state.composition = Array.isArray(loaded) ? loaded[0] : loaded;
+      if (!state.composition) throw new Error('No composition was returned by the scene.');
+
+      state.duration = Math.max(
+        0,
+        Number((state.composition.getDuration && state.composition.getDuration()) || meta.duration || 0)
+      );
+      state.speedIndex = 1;
+      state.loaded = true;
+      state.hasError = false;
+      state.fitMode = 'fit';
+      state.maxFps = 60;
+      updateFitPills();
+      updateFpsPills();
+      try { state.composition.setSpeed(1); } catch (err) { /* ignore */ }
+      try {
+        if (typeof state.composition.on === 'function') {
+          state.composition.on('end', function () {
+            if (state.looping && state.composition) {
+              setTimeout(function () {
+                if (!state.composition || !state.looping || !state.loaded) return;
+                try { state.composition.gotoAndPlay(0); } catch (err) { /* ignore */ }
+                updatePlayButton();
+              }, 0);
+            } else {
+              updatePlayButton();
+            }
+          });
+        }
+      } catch (err) { /* ignore event hookup errors */ }
+
+      buildStructureRows(json);
+      resetPerfState();
+      hookPerfProfiler(state.player);
+      attachCanvasInteraction();
+      renderPerfMeta();
+      hideOverlays();
+      updateSeekFill();
+      updateControls();
+      applyFitMode();
+      updatePerfDisplay();
+
+      postToHost('loaded', { duration: state.duration, composition: meta.name });
+    } catch (err) {
+      console.error('[Galacean] load failed', err);
+      cleanupPlayer();
+      showError(err && err.message ? err.message : String(err));
+    }
+  }
+
+  function updateFitPills() {
+    els.grpFitMode.querySelectorAll('.opt-pill').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-fit') === state.fitMode);
+    });
+  }
+
+  function updateFpsPills() {
+    els.grpMaxFps.querySelectorAll('.opt-pill').forEach(function (btn) {
+      btn.classList.toggle('active', Number(btn.getAttribute('data-fps')) === state.maxFps);
+    });
+  }
+
+  function attachCanvasInteraction() {
+    const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
+    if (!canvas || canvas.__galaceanBound) return;
+    canvas.__galaceanBound = true;
+    canvas.addEventListener('dblclick', resetView);
+    canvas.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || state.zoom <= 1.01) return;
+      state.panning = true;
+      state.panStartX = e.clientX - state.panX;
+      state.panStartY = e.clientY - state.panY;
+      canvas.style.cursor = 'grabbing';
+      e.preventDefault();
+    });
+    canvas.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 0.9 : 1.1;
+      state.zoom = clamp(state.zoom * factor, 0.2, 5);
+      applyCanvasTransform();
+      showZoomInfo();
+    }, { passive: false });
+  }
+
+  function applyCanvasTransform() {
+    const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
+    if (!canvas) return;
+    if (state.zoom === 1 && state.panX === 0 && state.panY === 0) {
+      canvas.style.transform = '';
+    } else {
+      canvas.style.transform = 'translate(' + state.panX + 'px, ' + state.panY + 'px) scale(' + state.zoom + ')';
+    }
+  }
+
+  function resetView() {
+    state.zoom = 1;
+    state.panX = 0;
+    state.panY = 0;
+    state.panning = false;
+    applyCanvasTransform();
+    showZoomInfo();
+  }
+
+  function showZoomInfo() {
+    els.zoomInfo.textContent = Math.round(state.zoom * 100) + '%';
+    els.zoomInfo.style.opacity = '0.9';
+    if (showZoomInfo._timer) clearTimeout(showZoomInfo._timer);
+    showZoomInfo._timer = setTimeout(function () { els.zoomInfo.style.opacity = '0'; }, 600);
+  }
+
+  // --- Capture / save / copy ---
+  window.previewCurrentFrame = captureAsBase64;
+        function captureAsBase64() {
+    const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
+    if (!canvas || !canvas.width || !canvas.height) return null;
+    const tmp = document.createElement('canvas');
+    tmp.width = canvas.width;
+    tmp.height = canvas.height;
+    const ctx = tmp.getContext('2d');
+    if (state.bg === 'white') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, tmp.width, tmp.height);
+    } else if (state.bg === 'black') {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, tmp.width, tmp.height);
+    } else if (/^#[0-9a-f]{6}$/i.test(state.bg)) {
+      ctx.fillStyle = state.bg;
+      ctx.fillRect(0, 0, tmp.width, tmp.height);
+    }
+    try {
+      ctx.drawImage(canvas, 0, 0);
+    } catch (err) {
+      return null;
+    }
+    try {
+      return tmp.toDataURL('image/png').split(',')[1];
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveCurrentFrame() {
+    const base64 = captureAsBase64();
+    if (!base64) {
+      showToast(t('TOAST_SaveFailed'));
+      return;
+    }
+    postToHost('saveImage', { data: base64 });
+    showToast(t('TOAST_Saved'));
+  }
+
+  function copyCurrentFrame() {
+    const base64 = captureAsBase64();
+    if (!base64) return;
+    postToHost('copyImage', { data: base64 });
+    showToast(t('TOAST_Copied'));
+  }
+
+  function tick() {
+    if (state.composition && !state.dragging) {
+      try {
+        const duration = Math.max(0, state.duration || (state.composition.getDuration && state.composition.getDuration()) || 0);
+        let time = Number(state.composition.time) || 0;
+        if (duration > 0) time = Math.max(0, Math.min(duration, time));
+        if (duration > 0) {
+          els.seek.value = Math.round((time / duration) * 1000);
+        } else {
+          els.seek.value = 0;
+        }
+        els.timeText.textContent = formatTime(time) + ' / ' + formatTime(duration);
+        updateSeekFill();
+        updatePlayButton();
+        if (state.perfVisible && performance.now() - state.perfLastUiUpdate > 150) {
+          state.perfLastUiUpdate = performance.now();
+          updatePerfDisplay();
+        }
+      } catch (err) {
+        // ignore transient errors
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // --- Events: top bar / popups ---
+  els.btnMeta.addEventListener('click', function (e) {
+    e.stopPropagation();
+    toggleMetaPanel();
+  });
+
+  MotionUI.bindStructure({toggle:toggleStruct, resize:state.structResize, limit:540,
+    filter: value => { state.structFilter = value; refreshStructure(); }
+  });
+
+  const cycleBackground = MotionUI.bindPalette(toggleBgPicker, () => state.bg, setBackground);
+  els.btnOpts.addEventListener('click', function (e) {
+    e.stopPropagation();
+    toggleOptions();
+  });
+  els.btnSave.addEventListener('click', function (e) {
+    e.stopPropagation();
+    saveCurrentFrame();
+  });
+  els.btnRetry.addEventListener('click', function () {
+    if (state.lastPayload) loadScene(state.lastPayload);
+  });
+
+  els.colorPicker.addEventListener('click', function (e) { e.stopPropagation(); });
+  els.optsMenu.addEventListener('click', function (e) { e.stopPropagation(); });
+
+  els.chkLoop.addEventListener('change', function () {
+    toggleLoop(els.chkLoop.checked);
+  });
+  els.grpMaxFps.querySelectorAll('.opt-pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const fps = Number(btn.getAttribute('data-fps')) || 60;
+      state.maxFps = fps;
+      updateFpsPills();
+      try { if (state.player && state.player.ticker) state.player.ticker.setFPS(fps); } catch (err) { /* ignore */ }
+    });
+  });
+  els.grpFitMode.querySelectorAll('.opt-pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      state.fitMode = btn.getAttribute('data-fit') || 'fit';
+      updateFitPills();
+      applyFitMode();
+    });
+  });
+
+  els.structHeader.querySelectorAll('.struct-col[data-sort]').forEach(function (col) {
+    col.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const k = col.getAttribute('data-sort');
+      if (state.structSort.key !== k) {
+        state.structSort = { key: k, dir: 1 };
+      } else if (state.structSort.dir === 1) {
+        state.structSort = { key: k, dir: -1 };
+      } else {
+        state.structSort = { key: null, dir: 0 };
+      }
+      refreshStructure();
+    });
+  });
+
+  // --- Events: perf overlay drag / resize / hover ---
+  els.btnCopyPerf.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+  els.btnCopyPerf.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!state.meta) return;
+    const stats = state.perfProfiler ? state.perfProfiler.getStats() : { series: {} };
+    const rs = stats.series.r || { avg: 0, max: 0 };
+    const avgFps = els.pFpsAvg.textContent;
+    const renderAvg = els.pRenderAvg.textContent;
+    const intervalAvg = els.pIntervalAvg.textContent;
+    const txt = state.meta.name + ' | ' + formatResolution(state.meta.width, state.meta.height) +
+      ' | ' + formatDuration(state.duration || state.meta.duration) +
+      ' | GE ' + RUNTIME_VERSION +
+      ' | ' + (state.meta.sceneVersion || '-') +
+      ' | ' + avgFps + ' FPS | ' + renderAvg + ' μs | ' + intervalAvg + ' ms' +
+      ' | maxRender=' + Math.round(rs.max) + ' μs';
+    copyText(txt).then(function (ok) {
+      if (ok) showToast(t('TOAST_Copied'));
+    });
+  });
+
+  els.perfChart.addEventListener('mousemove', function (e) {
+    if (!state.perfProfiler || !state.perfProfiler.hasSamples()) return;
+    const rect = els.perfChart.getBoundingClientRect();
+    const col = state.perfProfiler.getColumnFromX(e.clientX, rect);
+    const info = state.perfProfiler.getColumnInfo(col);
+    if (info) {
+      state.perfProfiler.hoverCol = col;
+      els.perfFrameLabel.textContent = 'R ' + Math.round(info.values.r || 0) + ' μs' + (info.warn ? ' ⚠' : '');
+      els.perfFrameLabel.title = t('PERF_Warn');
+      state.perfProfiler.draw();
+    } else if (state.perfProfiler.hoverCol !== -1) {
+      state.perfProfiler.hoverCol = -1;
+      state.perfProfiler.draw();
+    }
+  });
+  els.perfChart.addEventListener('mouseleave', function () {
+    if (state.perfProfiler) state.perfProfiler.hoverCol = -1;
+    els.perfFrameLabel.title = '';
+    if (state.composition && state.duration > 0) {
+      let time = 0;
+      try { time = Number(state.composition.time) || 0; } catch (err) { time = 0; }
+      els.perfFrameLabel.textContent = formatTime(time) + ' / ' + formatTime(state.duration);
+    }
+    if (state.perfProfiler) state.perfProfiler.draw();
+  });
+
+  document.addEventListener('mousemove', function (e) {
+
+    if (state.panning) {
+      state.panX = e.clientX - state.panStartX;
+      state.panY = e.clientY - state.panStartY;
+      applyCanvasTransform();
+    }
+  });
+  document.addEventListener('mouseup', function () {
+
+    if (state.panning) {
+      state.panning = false;
+      const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
+      if (canvas) canvas.style.cursor = '';
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!els.colorPicker.contains(e.target) && e.target !== els.btnBg && !els.btnBg.contains(e.target)) {
+      els.colorPicker.classList.remove('show');
+      els.btnBg.classList.remove('active');
+    }
+    if (!els.optsMenu.contains(e.target) && e.target !== els.btnOpts && !els.btnOpts.contains(e.target)) {
+      els.optsMenu.classList.remove('show');
+      els.btnOpts.classList.remove('active');
+    }
+  });
+
+  // --- Events: bottom control bar ---
+  els.btnPlay.addEventListener('click', togglePlay);
+    MotionUI.bindFrames(stepFrame);
+  els.btnLoop.addEventListener('click', function () { toggleLoop(); });
+  els.btnSpeed.addEventListener('click', cycleSpeed);
+  MotionUI.bindAudio({
+    read: () => state, reveal: showVolumeLayer,
+    write: (v,m) => { state.volume=v; state.muted=m; applyVolume(); }
+  });
+  MotionUI.bindTimeline({
+    drag: active => { state.dragging = active; },
+    seek: ratio => {
+      if (!state.duration) return;
+      els.timeText.textContent = formatTime(state.duration * ratio) + ' / ' + formatTime(state.duration);
+      updateSeekFill();
+    },
+    commit: applySeek
+  });
+
+  // --- Keyboard shortcuts ---
+  MotionUI.bindShortcuts(direction => {
+    if (state.composition && state.duration) stepFrame(direction);
+  }, els.btnPlay, toggleMetaPanel, toggleStruct, null, {
+    copy: copyCurrentFrame, r: restartPlayback, b: cycleBackground,
+    escape: () => {
+      toggleMetaPanel(false);
+      toggleStruct(false);
+      toggleOptions(false);
+      toggleBgPicker(false);
+    }
+  });
+
+  window.addEventListener('message', function (event) {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'loadFile') {
+      loadScene(msg);
+    } else if (msg.type === 'applyHost') {
+      applyHost(msg);
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    applyFitMode();
+    clampPerfOverlay();
+    if (state.perfProfiler) state.perfProfiler.draw();
+  });
+
+  // Expose a small API for host-side capture and diagnostics.
+  window.applyHost = applyHost;
+  window.__galacean = {
+    loadScene: loadScene,
+    togglePlay: togglePlay,
+    restartPlayback: restartPlayback,
+    cycleSpeed: cycleSpeed,
+    toggleBgPicker: toggleBgPicker,
+    setBackground: setBackground,
+    toggleInfo: toggleMetaPanel,
+    toggleMetaPanel: toggleMetaPanel,
+    toggleStruct: toggleStruct,
+    toggleOptions: toggleOptions,
+    setFitMode: function (mode) { state.fitMode = mode || 'fit'; updateFitPills(); applyFitMode(); },
+    setLoop: toggleLoop,
+    stepFrame: stepFrame,
+    saveImage: saveCurrentFrame,
+    copyImage: copyCurrentFrame,
+    getState: function () {
+      return {
+        loaded: state.loaded,
+        duration: state.duration,
+        hasError: state.hasError,
+        compositionName: state.meta ? state.meta.name : null,
+        meta: state.meta,
+        loop: state.looping,
+        fitMode: state.fitMode,
+        maxFps: state.maxFps,
+        speed: SPEEDS[state.speedIndex],
+        background: state.bg,
+        zoom: state.zoom,
+        volume: state.volume,
+        muted: state.muted,
+        structureRows: state.structureRows.length,
+        perfVisible: state.perfVisible,
+        structVisible: state.structVisible
+      };
+    }
+  };
+
+  // Init
+  if (window.PerfProfiler) {
+    state.perfProfiler = new window.PerfProfiler({
+      canvas: els.perfChart,
+      series: [{ key: 'r', color: PERF_RENDER_COLOR }],
+      totalFrames: 0,
+      budget: function () { return 16667; }
+    });
+  }
+  resetPerfUiText();
+  updateVolumeIcon();
+  applyI18n();
+  resetPerfState();
+  updateSeekFill();
+  updateControlsEnabled();
+  requestAnimationFrame(tick);
+  postToHost('ready');
+})();
+</script>
+</body>
+</html>
