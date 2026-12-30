@@ -1,7 +1,7 @@
 # QuickLook.Plugin.MotionViewer
 
 <p align="center">
-  <img src="docs/assets/motion-logo.svg" width="96" height="96" alt="MotionViewer logo">
+  <img src="docs/assets/mark.svg" width="96" height="96" alt="MotionViewer logo">
 </p>
 
 <p align="center">
