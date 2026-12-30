@@ -87,6 +87,39 @@ function Test-ImageNonBlank([string]$path) {
     }
 }
 
+function Get-Mp4Atoms([string]$path) {
+    # 读取 MP4 顶层 box 的类型标签与声明长度。够用来确认 ftyp / moov / mdat
+    # 存在，并且能发现声明长度超出文件实际大小的截断文件，
+    # 而且不依赖任何外部工具。
+    $names = New-Object System.Collections.Generic.List[string]
+    $lengths = New-Object System.Collections.Generic.List[int64]
+    $fileLength = (Get-Item -LiteralPath $path).Length
+    $truncated = $false
+    $fs = [System.IO.File]::OpenRead($path)
+    try {
+        while ($fs.Position -lt $fs.Length -and $names.Count -lt 64) {
+            $header = New-Object byte[] 8
+            if ($fs.Read($header, 0, 8) -lt 8) { break }
+            $size = [int64]$header[0] -shl 24 -bor [int64]$header[1] -shl 16 -bor [int64]$header[2] -shl 8 -bor [int64]$header[3]
+            $type = [System.Text.Encoding]::ASCII.GetString($header, 4, 4)
+            if ($size -lt 8) {
+                if ($size -eq 1) {
+                    # 64 位长度：再读 8 字节
+                    $ext = New-Object byte[] 8
+                    if ($fs.Read($ext, 0, 8) -lt 8) { break }
+                    $size = 0L
+                    foreach ($b in $ext) { $size = ($size -shl 8) -bor $b }
+                } else { break }
+            }
+            $names.Add($type)
+            $lengths.Add($size)
+            if ($fs.Position + ($size - 8) -gt $fileLength) { $truncated = $true; break }
+            $fs.Position = $fs.Position + ($size - 8)
+        }
+    } finally { $fs.Dispose() }
+    return [pscustomobject]@{ Names = $names; Lengths = $lengths; Truncated = $truncated }
+}
+
 function Invoke-Check {
     Add-Type -AssemblyName System.Drawing
     $pass = 0
@@ -148,13 +181,39 @@ function Invoke-Check {
             Write-Host ("FAIL  video    showcase.mp4 is too small ({0} bytes)" -f $videoSize) -ForegroundColor Red
             $fail++
         } else {
-            & ffmpeg -v error -i $videoPath -f null - 2>$null
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "FAIL  video    showcase.mp4 could not be decoded" -ForegroundColor Red
+            # 容器结构用内置解析校验，CI runner 没有 ffmpeg 也不影响这一步
+            $atoms = Get-Mp4Atoms $videoPath
+            $names = @($atoms.Names)
+            if ($names -notcontains 'ftyp') {
+                Write-Host "FAIL  video    showcase.mp4 has no ftyp box (not an MP4)" -ForegroundColor Red
+                $fail++
+            } elseif ($names -notcontains 'moov') {
+                Write-Host "FAIL  video    showcase.mp4 has no moov box (no index, unplayable)" -ForegroundColor Red
+                $fail++
+            } elseif ($names -notcontains 'mdat') {
+                Write-Host "FAIL  video    showcase.mp4 has no mdat box (no media data)" -ForegroundColor Red
+                $fail++
+            } elseif ($atoms.Truncated) {
+                Write-Host "FAIL  video    showcase.mp4 is truncated (a box claims more bytes than the file holds)" -ForegroundColor Red
                 $fail++
             } else {
-                Write-Host ("PASS  video    showcase.mp4 ({0:N0} bytes)" -f $videoSize) -ForegroundColor Green
+                Write-Host ("PASS  video    showcase.mp4 ({0:N0} bytes, boxes: {1})" -f $videoSize, ($names -join ' ')) -ForegroundColor Green
                 $pass++
+                # ffmpeg 只在可用时做一次深度解码；缺失不应让校验失败
+                $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
+                if ($ffmpeg) {
+                    & ffmpeg -v error -i $videoPath -f null - 2>$null
+                    if ($LASTEXITCODE -ne 0) {
+                        Write-Host "FAIL  video    showcase.mp4 could not be decoded by ffmpeg" -ForegroundColor Red
+                        $fail++
+                        $pass--
+                    } else {
+                        Write-Host "PASS  decode   showcase.mp4 decodes cleanly" -ForegroundColor Green
+                        $pass++
+                    }
+                } else {
+                    Write-Host "SKIP  decode   ffmpeg not available, container check only" -ForegroundColor Yellow
+                }
             }
         }
         foreach ($pair in @(
