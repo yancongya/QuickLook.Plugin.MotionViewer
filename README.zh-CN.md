@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
-一个 [QuickLook](https://github.com/QL-Win/QuickLook) 多格式动效预览插件，在一个 WebView2 面板里预览 **PAG**、**SVGA**、**Alpha Video** 和 **Galacean Effects**。落地页待发布。
+一个 [QuickLook](https://github.com/QL-Win/QuickLook) 多格式动效预览插件，在一个 WebView2 面板里预览 **PAG**、**SVGA**、**Alpha Video** 和 **Galacean Effects**。[在线体验 MotionViewer](https://yancongya.github.io/QuickLook.Plugin.MotionViewer/)
 
 ## 相关仓库
 

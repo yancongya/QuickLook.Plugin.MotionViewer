@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a></p>
 
-A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG**, **SVGA**, **Alpha Video**, and **Galacean Effects** in one WebView2 panel. Landing page: pending publication.
+A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG**, **SVGA**, **Alpha Video**, and **Galacean Effects** in one WebView2 panel. [Try MotionViewer online](https://yancongya.github.io/QuickLook.Plugin.MotionViewer/)
 
 ## Related repositories
 
