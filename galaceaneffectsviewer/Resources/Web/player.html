@@ -190,7 +190,6 @@
     font-size: 10px;
     padding: 1px 3px;
     border-radius: 3px;
-    font-family: "Segoe MDL2 Assets", "Segoe Fluent Icons";
   }
   #btnCopyPerf:hover { color: #ffffff; background: rgba(255, 255, 255, 0.12); }
   #perfDragGrip {
@@ -781,10 +780,6 @@
   const PERF_FPS_SAMPLES = 64;
   const PERF_RENDER_COLOR = '#0096D8';
   const PERF_WARN_COLOR = '#E00F42';
-  const ICON_PLAY = '\uE768';
-  const ICON_PAUSE = '\uE769';
-  const ICON_LOOP_ON = '\uE777';
-  const ICON_LOOP_OFF = '\uE8D8';
   const SAFE_TOP = 36, SAFE_BOTTOM = 42, SAFE_SIDE = 8, MIN_PERF_W = 232, MIN_PERF_H = 200;
 
   const els = {
@@ -1370,7 +1365,7 @@
   function updateLoopButton() {
     els.btnLoop.classList.toggle('active', state.looping);
     els.btnLoop.title = t('BTN_Loop') + ': ' + (state.looping ? 'ON' : 'OFF');
-    els.loopIcon.textContent = state.looping ? ICON_LOOP_ON : ICON_LOOP_OFF;
+    MotionIcons.set(els.loopIcon, state.looping ? 'loop' : 'loop-off');
     els.chkLoop.checked = state.looping;
   }
 
