@@ -43,7 +43,7 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin that previews **PAG** 
 - **Export**: save the current frame as PNG beside the source file; copy the captured frame to the clipboard with `Ctrl+C`
 - **Bilingual UI**: follows the system language (Chinese/English)
 
-## Preview
+## Screenshots
 
 These images are generated from the real WPF/WebView2 panel by `Scripts/capture-screenshots.ps1` (1000×700 CSS viewport at 2×, `galaceaneffectsviewer/Samples/find-flower.zip`). The demo video is produced by `Scripts/record-demo.ps1`: the Windows 11-style File Explorer is a UI mockup that selects each sample, presses Space to open the real preview as a centered floating window, and switches between `PAG_LOGO.pag`, `rose.svga`, `alphaplayer_heartbeats.mp4`, and `find-flower.zip`; the preview window frames are captured from the real plugin. It covers playback controls, info, file structure, background switching, playback options, the format takeover menu, and canvas zoom / drag-pan / double-click reset in each format.
 

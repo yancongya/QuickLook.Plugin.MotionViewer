@@ -1,0 +1,24 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickLook.Plugin.MotionViewer", "QuickLook.Plugin.MotionViewer.csproj", "{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	\tDebug|Any CPU = Debug|Any CPU
+	\tDebug|x64 = Debug|x64
+	\tRelease|Any CPU = Release|Any CPU
+	\tRelease|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Debug|Any CPU.ActiveCfg = Debug|AnyCPU
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Debug|Any CPU.Build.0 = Debug|AnyCPU
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Debug|x64.ActiveCfg = Debug|x64
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Debug|x64.Build.0 = Debug|x64
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Release|Any CPU.ActiveCfg = Release|AnyCPU
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Release|Any CPU.Build.0 = Release|AnyCPU
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Release|x64.ActiveCfg = Release|x64
+	\t{392FA4B0-7B65-4E2E-9F7D-3B9C8D5A6E21}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+EndGlobal
