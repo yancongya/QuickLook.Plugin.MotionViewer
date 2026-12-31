@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MotionViewer · 动效预览 从未如此简单</title><meta name="description" content="在 Windows QuickLook 中预览 PAG、SVGA、透明视频和 Galacean Effects。按空格在线体验真实播放器。">
-<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="experience.css?v=20261231-2"><link rel="stylesheet" href="hero-folder.css"><script defer src="experience.js?v=20261231-3"></script><script defer src="reveal.js"></script><link rel="stylesheet" href="package.css"><script defer src="package.js"></script><link rel="stylesheet" href="cursor.css"><script defer src="cursor.js"></script><link rel="stylesheet" href="unified-lower.css?v=20261231-2">
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="experience.css?v=20261231-2"><link rel="stylesheet" href="hero-folder.css"><script defer src="experience.js?v=20270101-1"></script><script defer src="reveal.js"></script><link rel="stylesheet" href="package.css"><script defer src="package.js"></script><link rel="stylesheet" href="cursor.css"><script defer src="cursor.js"></script><link rel="stylesheet" href="unified-lower.css?v=20270101-1">
 </head>
 <body id="top">
 <script>document.body.classList.add("awaiting-preview")</script>
@@ -115,7 +115,7 @@ Scripts/ · Samples/</code></pre><a href="./develop.html" data-en="View develope
 <article class="faq-row">
 <span class="faq-index" aria-hidden="true">Q3</span>
 <strong data-en="What happens to ordinary JSON, ZIP and MP4 files?">哪些 JSON、ZIP 和视频会被接管？</strong>
-<p data-en="Scene JSON must contain top-level playerVersion and compositions fields. A ZIP must contain such a scene. Studio .vfx projects are excluded. Video detection uses names, VAP metadata and frame analysis. YYEVA metadata and dynamic overlays are not restored.">Galacean 场景 JSON 需要顶层 playerVersion 和 compositions 字段，ZIP 内也要有这样的场景文件。普通 JSON、ZIP 和 .vfx 工程不接管。透明视频根据命名、VAP 元数据和画面特征判断，支持拼接画面合成，不解析 YYEVA 元数据或还原动态元素。</p>
+<p data-en="Scene JSON must contain top-level playerVersion and compositions fields. A ZIP must contain such a scene. Studio .vfx projects are excluded. Alpha video supports VAP/YYEVA metadata and frame-probe detection with selectable policies in preview settings, and composites packed frames; encrypted videos and dynamic asset replacement are not supported.">Galacean 场景 JSON 需要顶层 playerVersion 和 compositions 字段，ZIP 内也要有这样的场景文件。普通 JSON、ZIP 和 .vfx 工程不接管。透明视频支持 VAP/YYEVA 元数据与画面特征识别，可在预览设置里切换识别策略并合成拼接画面；不支持加密视频或动态资源替换。</p>
 </article>
 <article class="faq-row">
 <span class="faq-index" aria-hidden="true">Q4</span>
@@ -126,7 +126,7 @@ Scripts/ · Samples/</code></pre><a href="./develop.html" data-en="View develope
 </div>
 </section>
 <section id="download" class="wrap split"><div><small data-en="Get MotionViewer">获取</small><h2 data-en="Get MotionViewer">获取 MotionViewer</h2>
-<p data-en="Windows 10 / 11 · QuickLook 4.x · v1.0.0">适用于 Windows 10 / 11 · QuickLook 4.x · v1.0.0</p>
+<p data-en="Windows 10 / 11 · QuickLook 4.x · v1.1.0">适用于 Windows 10 / 11 · QuickLook 4.x · v1.1.0</p>
 <a class="cta big" href="https://github.com/yancongya/QuickLook.Plugin.MotionViewer/releases/latest/download/QuickLook.Plugin.MotionViewer.qlplugin" download data-en="Download .qlplugin ↓">下载 .qlplugin ↓</a>
 <a class="textlink" href="./develop.html" data-en="Source &amp; development →">源码结构与开发 →</a></div>
 <div class="box parcel"><img draggable="false" src="assets/motion-box.svg" alt="MotionViewer .qlplugin"></div></section>

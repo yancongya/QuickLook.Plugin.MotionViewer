@@ -167,3 +167,52 @@ main>section.faq-flow{padding:40px 0 64px}
     #docs .docs-panel > .docs-body { scrollbar-width:thin; scrollbar-color:var(--grip) var(--rail); }
   }
 }
+
+/* Mobile flow layout: keep docs reachable, show picker/player cleanly and enlarge touch controls */
+@media (max-width: 760px) {
+  html { scroll-padding-top: 68px; }
+  body .bar { height: 60px; padding: 0 14px; gap: 7px; display: flex; align-items: center; }
+  body .bar .brand { font-size: 16px; gap: 6px; min-width: 0; flex: 1 1 auto; margin-right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body .bar .brand img { width: 26px; height: 26px; flex: none; }
+  body #lang { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; width: 40px; height: 38px; padding: 0; font-size: 12px; flex: none; }
+  body .bar a.cta { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 11px; font-size: 12.5px; white-space: nowrap; flex: none; }
+  body .bar a.cta svg { display: none; }
+  body .bar .github-link { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 38px; padding: 0; flex: none; }
+  body .bar .github-link svg { display: block; width: 20px; height: 20px; }
+  body #hamburger { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; font-size: 22px; line-height: 1; padding: 0; flex: none; }
+  body nav.open {
+    position: absolute; top: 60px; left: 0; right: 0; inset: auto 0 auto 0;
+    display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 0;
+    padding: 6px 20px 12px; background: #fff; border-top: 1px solid #e6eefb; border-bottom: 1px solid #dde8f7;
+    box-shadow: 0 16px 30px rgba(18,40,80,.12); z-index: 40;
+  }
+  body nav.open a { width: 100%; padding: 11px 0; font-size: 15px; text-align: left; }
+  body nav.open a.active:after { display: none; }
+  body #journey, body #journey.unlocked { height: auto; }
+  body #journey::after, body #journey.unlocked::after { display: none; }
+  body .hero, body #journey.unlocked .hero {
+    position: relative; top: auto; height: auto; min-height: 0;
+    display: block; padding: 26px 0 24px;
+  }
+  body .hero .heroText { margin-bottom: 12px; }
+  body .hero .files { margin: 18px auto 14px; gap: 18px 0; }
+  body .hero .hint { margin-top: 6px; }
+  body #picker { position: static; padding: 0 0 6px; opacity: 1; pointer-events: auto; }
+  body .hero.playing #picker { display: none; }
+  body #preview {
+    position: static; width: min(100% - 28px, 560px); margin: 0 auto;
+    max-height: none; height: auto; overflow: visible; padding: 0; transform: none;
+  }
+  body .hero:not(.playing) #preview { display: none; }
+  body .playing #preview { visibility: visible; opacity: 1; pointer-events: auto; }
+  body .hero .formatNote { position: static; opacity: 0; }
+  body .hero.playing .formatNote { opacity: 1; display: grid; margin-top: 20px; }
+  body #preview .formatNote { margin-top: 16px; }
+  body .bar + * { clear: both; }
+}
+/* Mobile github icon hide: keep brand + CTA + language + menu unclipped */
+@media (max-width: 760px) {
+  body .bar .github-link { display: none; }
+  body .bar .brand { overflow: visible; text-overflow: clip; font-size: 16px; }
+}
+

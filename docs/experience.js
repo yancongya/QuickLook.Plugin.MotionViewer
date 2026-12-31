@@ -28,6 +28,7 @@ const summaries=[
 ];
 let mode='pick', transition, pending=-1;
 let unlocked=false, requested='', anchorStep=0;
+const mobileJourney=()=>window.matchMedia('(max-width: 760px)').matches;
 const journey=$('journey');
 function measureJourney(){
  const header=document.querySelector('header').offsetHeight;
@@ -42,6 +43,12 @@ window.addEventListener('resize',()=>{
  if(pinned)pin(mode);
 });
 function pin(state){
+ if(mobileJourney()){
+  const headerH=window.innerWidth<=730?60:68;
+  const y=state==='pick'?0:Math.max(0,hero.getBoundingClientRect().top+window.scrollY-headerH);
+  window.scrollTo({top:y,behavior:'instant'});
+  return;
+ }
  const y=state==='pick'?0:state==='guide'?anchorStep:2*anchorStep;
  window.scrollTo({top:y,behavior:'instant'});
 }
@@ -518,6 +525,7 @@ function choose(i,open=false){
 }
 function launch(fromScroll=false){
  if(mode!=='pick')return;
+ if(selected<0&&mobileJourney()){selected=index>=0?index:0;selection=new Set([selected]);updateDock()}
  if(selected<0){promptPick(requested||'preview');return}
  $('gateMessage').hidden=true;
  if(index!==selected){unmount();index=selected;setup()}
@@ -731,6 +739,7 @@ all('nav a').forEach(a=>a.onclick=()=>{document.querySelector('nav').classList.r
 // own document, so its volume, zoom and panel scroll remain native to Core.
 let wheelSum=0, lastWheel=0, lastStep=-Infinity;
 function tourWheel(event){
+ if(mobileJourney())return;
  if(!unlocked||scrollY>2*anchorStep+1||mode==='pick'||event.ctrlKey||event.metaKey||event.shiftKey||
     Math.abs(event.deltaY)<=Math.abs(event.deltaX))return;
  const area=$('preview');
@@ -765,10 +774,10 @@ function scroll(){
  }
  const navAnchor=anchor==='faq'?'about':anchor;
  all('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+navAnchor));
- if(unlocked && location.hash!=='#'+navAnchor)history.replaceState(null,'','#'+navAnchor);
+ if(unlocked && !mobileJourney() && location.hash!=='#'+navAnchor)history.replaceState(null,'','#'+navAnchor);
 }
 function followJourney(){
- if(!unlocked)return;
+ if(!unlocked||mobileJourney())return;
  const y=scrollY/anchorStep;
  if(y<.42&&mode!=='pick'){close();return}
  if(y>.58&&mode==='pick'&&selected>=0)launch(true);
@@ -833,6 +842,7 @@ function initDocTabs(){
 initDocTabs();
 translate();
 history.scrollRestoration='manual';
+if(mobileJourney()){unlock();mode='pick';}
 pin('pick');
 scroll();
 startIntro();
