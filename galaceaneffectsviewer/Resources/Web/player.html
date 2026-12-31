@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Galacean Effects</title>
 <link rel="stylesheet" href="motion-ui.css">
+<link rel="stylesheet" href="motion-inspector.css">
 <style>
   :root {
     --bg: #202020;
@@ -697,6 +698,7 @@
 <script src="motion-layout.js" data-features="range dualPlay"></script>
     <script src="motion-ui.js"></script>
     <script src="motion-interactions.js"></script>
+    <script src="motion-inspector.js"></script>
 <script>
 (function () {
   'use strict';
@@ -883,6 +885,9 @@
     panX: 0,
     panY: 0,
     panning: false,
+    panMoved: false,
+    panDownX: 0,
+    panDownY: 0,
     panStartX: 0,
     panStartY: 0,
     metaPinned: false,
@@ -901,7 +906,15 @@
     structResize: { active: false, startX: 0, origW: 0 },
     perfDrag: { active: false, startX: 0, startY: 0, origLeft: 0, origTop: 0 },
     perfResize: { mode: '', startX: 0, startY: 0, origW: 0, origH: 0, rightX: 0, bottomY: 0 },
-    structRequestId: 0
+    structRequestId: 0,
+    inspector: null,
+    overlay: null,
+    geHidden: {},
+    geSolo: '',
+    geBaseline: {},
+    geRuntime: {},
+    geBoundsCache: {},
+    geImageResources: []
   };
 
   function t(key) {
@@ -961,7 +974,7 @@
     });
     els.structTitle.textContent = t('STRUCT_Title');
     els.structSearch.placeholder = t('STRUCT_Search');
-    els.structFooter.textContent = t('STRUCT_Hint');
+    if (!state.inspector) els.structFooter.textContent = t('STRUCT_Hint');
     els.perfTitle.textContent = t('PERF_Title');
     els.btnCopyPerf.title = t('BTN_CopyMeta');
     els.pFpsLabel.textContent = t('PERF_FPS');
@@ -972,6 +985,7 @@
     updateLoopButton();
     updateSortHeaders();
     renderPerfMeta();
+    refreshGeInspectorLabels();
     if (state.structVisible) refreshStructure();
   }
 
@@ -1250,7 +1264,12 @@
     if (state.structVisible) closeTopPopups('struct');
     els.btnStruct.classList.toggle('pinned', state.structVisible);
     els.structPanel.classList.toggle('show', state.structVisible);
+    if (state.inspector) state.inspector.setOpen(state.structVisible);
     if (state.structVisible) refreshStructure();
+    if (state.overlay) {
+      const sel = state.inspector && state.structVisible ? state.inspector.getSelectedItems() : [];
+      state.overlay.setItem(sel && sel.length ? sel[sel.length - 1] : null);
+    }
   }
 
   function closeTopPopups(keep) {
@@ -1468,6 +1487,461 @@
     return Promise.resolve(false);
   }
 
+  // --- Layer inspector (shared MotionInspector core) ---
+  function geResolveUrl(url) {
+    if (!url) return '';
+    try {
+      const base = state.lastPayload && state.lastPayload.sceneUrl ? new URL(state.lastPayload.sceneUrl) : null;
+      return base ? new URL(String(url), base).href : String(url);
+    } catch (err) { return String(url); }
+  }
+
+  function geShortName(url) {
+    try {
+      const clean = String(url || '').split(/[?#]/)[0];
+      const part = clean.slice(clean.lastIndexOf('/') + 1);
+      return decodeURIComponent(part || 'asset');
+    } catch (err) { return 'asset'; }
+  }
+
+  function geResolveResource(resourceId) {
+    const target = String(resourceId || '');
+    if (!target) return null;
+    return fetch(target, { cache: 'force-cache' }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.blob();
+    });
+  }
+
+  function geReadTranslation(key, fallback) {
+    const value = t(key);
+    return value && value !== key ? value : fallback;
+  }
+
+  function geInspectorLabels() {
+    return {
+      hint: geReadTranslation('STRUCT_Hint', ''),
+      source: geReadTranslation('MI_Source', ''),
+      sourceNote: geReadTranslation('MI_SourceNote', ''),
+      vector: geReadTranslation('MI_Vector', ''),
+      vectorNote: geReadTranslation('MI_VectorNote', ''),
+      missing: geReadTranslation('MI_Missing', ''),
+      missingNote: geReadTranslation('MI_MissingNote', ''),
+      audio: geReadTranslation('MI_Audio', ''),
+      audioNote: geReadTranslation('MI_AudioNote', ''),
+      error: geReadTranslation('MI_Error', ''),
+      errorNote: geReadTranslation('MI_ErrorNote', ''),
+      loading: geReadTranslation('MI_Loading', ''),
+      shape: geReadTranslation('MI_EffectItem', geReadTranslation('MI_Vector', '')),
+      shapeNote: geReadTranslation('MI_EffectItemNote', geReadTranslation('MI_VectorNote', '')),
+      composite: geReadTranslation('MI_StructureItem', geReadTranslation('MI_Vector', '')),
+      compositeNote: geReadTranslation('MI_StructureItemNote', geReadTranslation('MI_VectorNote', '')),
+      tabLayers: geReadTranslation('MI_TabLayers', 'Layers'),
+      tabResources: geReadTranslation('MI_TabResources', 'Resources'),
+      resourcesEmpty: geReadTranslation('MI_ResourcesEmpty', ''),
+      refs: geReadTranslation('MI_Refs', ''),
+      actionLocate: geReadTranslation('MI_ActionLocate', 'Locate'),
+      actionIsolate: geReadTranslation('MI_ActionIsolate', 'Isolate'),
+      actionExitIsolate: geReadTranslation('MI_ActionExitIsolate', 'Exit isolate'),
+      actionHide: geReadTranslation('MI_ActionHide', 'Hide'),
+      actionShow: geReadTranslation('MI_ActionShow', 'Show'),
+      actionExport: geReadTranslation('MI_ActionExport', 'Export'),
+      multiSelected: geReadTranslation('MI_MultiSelected', '{n} selected')
+    };
+  }
+
+  function geChildrenOf(node) {
+    if (!node) return [];
+    let arr = [];
+    try { arr = node.children || []; } catch (err) { arr = []; }
+    if (!arr || typeof arr.length !== 'number') arr = [];
+    if (!arr.length && node.transform) {
+      try { arr = node.transform.children || []; } catch (err) { arr = []; }
+    }
+    if (arr && typeof arr.length === 'number') return Array.prototype.slice.call(arr);
+    return [];
+  }
+
+  function geRuntimeNodes() {
+    const root = state.composition && (state.composition.sceneRoot || state.composition.root);
+    if (!root) return [];
+    const out = [];
+    const queue = geChildrenOf(root).map(function (n) { return { node: n, depth: 1 }; });
+    const guard = 4000;
+    while (queue.length && out.length < guard) {
+      const cur = queue.shift();
+      if (!cur || !cur.node || cur.depth > 24) continue;
+      out.push(cur.node);
+      const kids = geChildrenOf(cur.node);
+      for (let i = 0; i < kids.length; i++) queue.push({ node: kids[i], depth: cur.depth + 1 });
+    }
+    return out;
+  }
+
+  function geBindRuntime() {
+    state.geRuntime = {};
+    state.geBaseline = {};
+    state.geBoundsCache = {};
+    const rows = state.structureRows.filter(function (r) { return r.kind === 'item'; });
+    if (!rows.length || !state.composition) return;
+    let nodes = [];
+    try { nodes = geRuntimeNodes(); } catch (err) { nodes = []; }
+    const byId = {};
+    const byName = {};
+    nodes.forEach(function (n) {
+      if (!n) return;
+      let defId = n.definition && n.definition.id != null ? String(n.definition.id) : '';
+      if (defId) byId[defId] = n;
+      if (n.id != null && byId[String(n.id)] == null) byId[String(n.id)] = n;
+      const nm = String(n.name || '');
+      if (nm && nm !== 'sceneRoot' && nm !== 'root' && nm !== 'pluginRoot') {
+        if (!byName[nm]) byName[nm] = [];
+        byName[nm].push(n);
+      }
+    });
+    rows.forEach(function (row) {
+      const item = row.detail || {};
+      let hit = item.id != null ? (byId[String(item.id)] || null) : null;
+      if (!hit && item.name && byName[item.name] && byName[item.name].length === 1) hit = byName[item.name][0];
+      if (hit) {
+        state.geRuntime[row.id] = hit;
+        let vis = true;
+        try { vis = typeof hit.getVisible === 'function' ? !!hit.getVisible() : true; } catch (err) { vis = true; }
+        state.geBaseline[row.id] = vis;
+        row.capabilities.hide = true;
+        row.capabilities.isolate = true;
+      }
+    });
+  }
+
+  function geApplyVisibility() {
+    const rows = state.structureRows;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const node = state.geRuntime[row.id];
+      if (!node) continue;
+      const hidden = !!state.geHidden[row.id];
+      const soloed = !!state.geSolo && state.geSolo !== row.id;
+      const want = state.geBaseline[row.id] !== false && !hidden && !soloed;
+      try {
+        if (typeof node.setVisible === 'function') node.setVisible(want);
+        else if (typeof node.setActive === 'function') node.setActive(want);
+      } catch (err) { /* ignore runtime visibility errors */ }
+    }
+    geUpdateRowClasses();
+    if (state.composition) {
+      try {
+        const tm = Number(state.composition.time) || 0;
+        if (typeof state.composition.gotoAndStop === 'function') state.composition.gotoAndStop(tm);
+      } catch (err) { /* ignore */ }
+    }
+  }
+
+  function geRestoreVisibility() {
+    for (const rowId in state.geRuntime) {
+      const node = state.geRuntime[rowId];
+      if (!node) continue;
+      try {
+        if (typeof node.setVisible === 'function') node.setVisible(state.geBaseline[rowId] !== false);
+      } catch (err) { /* ignore */ }
+    }
+    state.geHidden = {};
+    state.geSolo = '';
+    geUpdateRowClasses();
+  }
+
+  function geResetVisibilityState() {
+    state.geHidden = {};
+    state.geSolo = '';
+    state.geRuntime = {};
+    state.geBaseline = {};
+  }
+
+  function geCanvasAndCamera() {
+    if (!state.composition) return null;
+    var camera = state.composition.camera || null;
+    var canvas = (camera && camera.engine && camera.engine.canvas) || (state.player && state.player.canvas) || els.stage.querySelector('canvas');
+    if (!camera || !canvas || typeof camera.worldToScreenPoint !== 'function') return null;
+    return { camera: camera, canvas: canvas };
+  }
+
+  function geProjectWorldPoint(camera, point) {
+    try {
+      var s = camera.worldToScreenPoint(point);
+      if (!s || !isFinite(s.x) || !isFinite(s.y)) return null;
+      return s;
+    } catch (err) { return null; }
+  }
+
+  function geProjectLocalCorner(camera, worldMat, x, y, z) {
+    try {
+      var p = camera.worldToScreenPoint({ x: 0, y: 0, z: 0 });
+      p.x = x; p.y = y; p.z = z;
+      if (worldMat && typeof worldMat.transformPoint === 'function') {
+        var moved = worldMat.transformPoint(p);
+        if (moved) p = moved;
+      }
+      return geProjectWorldPoint(camera, p);
+    } catch (err) { return null; }
+  }
+
+  function geNodeRowId(node) {
+    if (!node) return '';
+    for (var id in state.geRuntime) {
+      if (state.geRuntime[id] === node) return id;
+    }
+    return '';
+  }
+
+  function geRowVisible(rowId) {
+    if (!rowId) return false;
+    if (state.geHidden[rowId]) return false;
+    if (state.geSolo && state.geSolo !== rowId) return false;
+    return true;
+  }
+
+  function geItemClientBounds(item) {
+    if (!item || !item.id || !state.composition) return null;
+    var node = state.geRuntime[item.id];
+    if (!node || !geRowVisible(item.id)) return null;
+    try {
+      if (node.isActive === false || node.isVisible === false) return null;
+    } catch (err) { return null; }
+    var view = geCanvasAndCamera();
+    if (!view) return null;
+    var rect = null;
+    try { rect = view.canvas.getBoundingClientRect(); } catch (err) { rect = null; }
+    if (!rect || !(rect.width > 1) || !(rect.height > 1)) return null;
+    var timeKey = 0;
+    try { timeKey = Number(state.composition.time) || 0; } catch (err) { timeKey = 0; }
+    var rectKey = rect.left + ',' + rect.top + ',' + rect.width + ',' + rect.height + ',' + state.zoom + ',' + state.panX + ',' + state.panY + ',' + timeKey;
+    var now = performance.now();
+    var cached = state.geBoundsCache[item.id];
+    if (cached && cached.rectKey === rectKey) return cached.bounds;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, count = 0;
+    function addScreen(s) {
+      if (!s || !isFinite(s.x) || !isFinite(s.y)) return;
+      if (s.x < minX) minX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y > maxY) maxY = s.y;
+      count++;
+    }
+    var projected = false;
+    var hp = null;
+    try { if (typeof node.getHitTestParams === 'function') hp = node.getHitTestParams(true); } catch (err) { hp = null; }
+    var tris = hp && hp.triangles;
+    if (tris && tris.length) {
+      var step = Math.max(1, Math.floor(tris.length / 3000));
+      for (var i = 0; i < tris.length; i += step) {
+        var tri = tris[i];
+        if (!tri) continue;
+        addScreen(geProjectWorldPoint(view.camera, tri.p0));
+        addScreen(geProjectWorldPoint(view.camera, tri.p1));
+        addScreen(geProjectWorldPoint(view.camera, tri.p2));
+      }
+      projected = count > 0;
+    }
+    if (!projected) {
+      var comps = [];
+      try { comps = Array.prototype.slice.call(node.components || []); } catch (err) { comps = []; }
+      var worldMat = null;
+      try { if (node.transform && typeof node.transform.getWorldMatrix === 'function') worldMat = node.transform.getWorldMatrix(); } catch (err) { worldMat = null; }
+      for (var ci = 0; ci < comps.length; ci++) {
+        var comp = comps[ci];
+        var box = null;
+        try {
+          if (comp && typeof comp.getRenderBounds === 'function') box = comp.getRenderBounds();
+          else if (comp && typeof comp.getBoundingBox === 'function') box = comp.getBoundingBox();
+        } catch (err) { box = null; }
+        if (!box || !box.min || !box.max) continue;
+        var xs = [box.min.x, box.max.x], ys = [box.min.y, box.max.y], zs = [box.min.z, box.max.z];
+        for (var xi = 0; xi < 2; xi++) for (var yi = 0; yi < 2; yi++) for (var zi = 0; zi < 2; zi++) {
+          addScreen(geProjectLocalCorner(view.camera, worldMat, xs[xi], ys[yi], zs[zi]));
+        }
+      }
+    }
+    var bounds = null;
+    if (count > 0 && isFinite(minX) && isFinite(minY) && isFinite(maxX) && isFinite(maxY)) {
+      var left = rect.left + minX;
+      var top = rect.top + minY;
+      var width = maxX - minX;
+      var height = maxY - minY;
+      if (width > 0 && height > 0) bounds = { left: left, top: top, width: width, height: height, label: item.name || '' };
+    }
+    state.geBoundsCache[item.id] = { t: now, rectKey: rectKey, bounds: bounds };
+    return bounds;
+  }
+
+  function gePickAtClient(clientX, clientY) {
+    if (!state.composition || typeof state.composition.hitTest !== 'function') return null;
+    var view = geCanvasAndCamera();
+    if (!view) return null;
+    var rect = null;
+    try { rect = view.canvas.getBoundingClientRect(); } catch (err) { rect = null; }
+    if (!rect || !(rect.width > 0) || !(rect.height > 0)) return null;
+    var nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    var ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+    if (nx < -1 || nx > 1 || ny < -1 || ny > 1) return null;
+    var regs = [];
+    try { regs = state.composition.hitTest(nx, ny, true) || []; } catch (err) { regs = []; }
+    for (var i = regs.length - 1; i >= 0; i--) {
+      var region = regs[i];
+      var node = region && region.item ? region.item : null;
+      if (!node) continue;
+      var rowId = geNodeRowId(node);
+      if (!rowId || !geRowVisible(rowId)) continue;
+      try { if (node.isActive === false || node.isVisible === false) continue; } catch (err) { continue; }
+      var row = state.structureRows.find(function (r) { return r.id === rowId; });
+      if (row && row.kind === 'item') return row;
+    }
+    return null;
+  }
+
+  function geClearBoundsCache() {
+    state.geBoundsCache = {};
+  }
+
+  function geUpdateRowClasses() {
+    if (!els.structBody) return;
+    els.structBody.querySelectorAll('.s-row[data-row-id]').forEach(function (el) {
+      const id = el.getAttribute('data-row-id');
+      el.classList.toggle('mi-layer-hidden', !!state.geHidden[id]);
+    });
+  }
+
+  function geInspectorState(item) {
+    return {
+      hidden: !!(item && state.geHidden[item.id]),
+      soloed: !!(item && state.geSolo === item.id)
+    };
+  }
+
+  function geLocateItem(item) {
+    if (!item || !state.composition) return;
+    const row = state.structureRows.find(function (r) { return r.id === item.id; });
+    const detail = row && row.detail ? row.detail : {};
+    const delay = Math.max(0, Number(detail.delay) || 0);
+    const dur = Math.max(0, Number(detail.duration) || 0);
+    if (state.geHidden[item.id]) delete state.geHidden[item.id];
+    if (state.geSolo && state.geSolo !== item.id) state.geSolo = '';
+    geApplyVisibility();
+    const maxTime = Math.max(0, state.duration || 0);
+    const target = clamp(delay + Math.min(0.01, dur > 0 ? dur / 2 : 0), 0, maxTime > 0 ? Math.max(0, maxTime - 0.001) : 0);
+    try {
+      const paused = typeof state.composition.getPaused === 'function' ? state.composition.getPaused() : true;
+      if (paused) state.composition.gotoAndStop(target);
+      else state.composition.gotoAndPlay(target);
+      els.timeText.textContent = formatTime(target) + ' / ' + formatTime(state.duration);
+      if (state.duration > 0) {
+        els.seek.value = Math.round((target / state.duration) * 1000);
+        updateSeekFill();
+      }
+      updatePlayButton();
+    } catch (err) { /* ignore locate errors */ }
+  }
+
+  function geIsolateItem(item) {
+    if (!item) return;
+    if (state.geSolo === item.id) {
+      state.geSolo = '';
+    } else {
+      state.geSolo = item.id;
+      delete state.geHidden[item.id];
+    }
+    geApplyVisibility();
+  }
+
+  function geHideItem(item, list) {
+    if (!item) return;
+    const targets = Array.isArray(list) && list.length ? list : [item];
+    const ids = [];
+    targets.forEach(function (it) { if (it && it.id) ids.push(it.id); });
+    if (!ids.length) return;
+    const allHidden = ids.every(function (id) { return !!state.geHidden[id]; });
+    ids.forEach(function (id) {
+      if (allHidden) delete state.geHidden[id];
+      else state.geHidden[id] = true;
+    });
+    geApplyVisibility();
+  }
+
+  function geExportItems(item, list) {
+    const targets = Array.isArray(list) && list.length ? list : [item];
+    const seen = {};
+    const jobs = [];
+    targets.forEach(function (it) {
+      if (!it || !it.resourceId || seen[it.resourceId]) return;
+      seen[it.resourceId] = true;
+      const name = it.resourceName || geShortName(it.resourceId);
+      jobs.push(geResolveResource(it.resourceId).then(function (blob) {
+        if (!blob) throw new Error('empty');
+        return window.MotionInspector.exportAsset(blob, name);
+      }));
+    });
+    if (!jobs.length) return Promise.resolve();
+    return Promise.all(jobs).then(function () {
+      showToast(geReadTranslation('MI_ExportDone', 'Asset exported'));
+    }, function () {
+      showToast(geReadTranslation('MI_ExportFailed', 'Export failed'));
+    });
+  }
+
+  function createGeInspector() {
+    if (state.inspector || !window.MotionInspector) return state.inspector;
+    state.inspector = window.MotionInspector.create({
+      panel: els.structPanel,
+      body: els.structBody,
+      footer: els.structFooter,
+      labels: geInspectorLabels(),
+      resolve: geResolveResource,
+      multiSelect: true,
+      rowSelector: '.s-row[data-row-id]',
+      nameSelector: '.s-name',
+      nameTextSelector: '.s-name-text',
+      actions: {
+        locate: geLocateItem,
+        isolate: geIsolateItem,
+        hide: geHideItem,
+        export: geExportItems
+      },
+      getState: geInspectorState,
+      onSelect: function (item) {
+        state.selectedRow = item ? state.structureRows.find(function (r) { return r.id === item.id; }) || null : null;
+        if (state.overlay) state.overlay.setItem(state.selectedRow);
+      },
+      onSelectionChange: function (list, primary) {
+        if (primary) state.selectedRow = state.structureRows.find(function (r) { return r.id === primary.id; }) || null;
+        if (state.overlay) state.overlay.setItem(primary ? state.structureRows.find(function (r) { return r.id === primary.id; }) || null : null);
+      },
+      onEscape: function () {
+        state.selectedRow = null;
+        if (state.overlay) state.overlay.setItem(null);
+      },
+      onActivate: function (item) {
+        if (!item) return;
+        state.selectedRow = state.structureRows.find(function (r) { return r.id === item.id; }) || null;
+        state.expandedDetailId = state.expandedDetailId === item.id ? null : item.id;
+        refreshStructure();
+      }
+    });
+    if (state.structVisible) state.inspector.setOpen(true);
+    state.overlay = window.MotionInspector.createOverlay({
+      getBounds: function (item) { return geItemClientBounds(item); }
+    });
+    window.__galaceanInspector = state.inspector;
+    window.__galaceanOverlay = state.overlay;
+    window.__galaceanVisibility = function () {
+      return { hidden: Object.keys(state.geHidden), solo: state.geSolo, runtimeMapped: Object.keys(state.geRuntime).length };
+    };
+    window.__miStats = function () { return state.inspector ? state.inspector.stats() : null; };
+    return state.inspector;
+  }
+
+  function refreshGeInspectorLabels() {
+    if (state.inspector) state.inspector.setLabels(geInspectorLabels());
+  }
+
   // --- File structure panel ---
   function typeLabel(kind) {
     const key = 'TYPE_' + kind.charAt(0).toUpperCase() + kind.slice(1);
@@ -1507,6 +1981,21 @@
     if (!json) return;
 
     const rows = state.structureRows;
+    let geBase = null;
+    try {
+      if (state.lastPayload && state.lastPayload.sceneUrl) geBase = new URL(state.lastPayload.sceneUrl);
+    } catch (err) { geBase = null; }
+    state.geImageResources = [];
+    if (Array.isArray(json.images)) {
+      json.images.forEach(function (img) {
+        const raw = img && (img.url || img.webp);
+        let resolved = '';
+        if (raw) {
+          try { resolved = geBase ? new URL(String(raw), geBase).href : String(raw); } catch (err) { resolved = String(raw); }
+        }
+        state.geImageResources.push(resolved);
+      });
+    }
     let seq = 0;
     function nextId(kind, rawId, i) {
       seq++;
@@ -1523,6 +2012,7 @@
         bytes: 0,
         detail: null
       }, extra || {});
+      if (!row.placeholderKind && kind !== 'image' && kind !== 'item') row.placeholderKind = 'composite';
       if (!row.id || rows.some(function (r) { return r.id === row.id; })) row.id = nextId(kind, null, seq);
       rows.push(row);
       return row;
@@ -1558,6 +2048,27 @@
           detail: item
         });
         row.id = 'item_' + (item.id != null ? String(item.id) : 'n' + itemSeq);
+        let imageUrl = '';
+        const renderer = item.content && item.content.renderer ? item.content.renderer : null;
+        const texIdx = renderer && renderer.texture != null ? Number(renderer.texture) : -1;
+        if (texIdx >= 0 && Array.isArray(json.textures) && json.textures[texIdx]) {
+          const tex = json.textures[texIdx];
+          const srcIdx = tex && tex.source != null ? Number(tex.source) : -1;
+          if (srcIdx >= 0 && state.geImageResources[srcIdx]) imageUrl = state.geImageResources[srcIdx];
+        }
+        if (imageUrl) {
+          row.resourceId = imageUrl;
+          row.resourceName = geShortName(imageUrl);
+          row.width = 0;
+          row.height = 0;
+        } else {
+          row.placeholderKind = 'shape';
+        }
+        row.capabilities = { locate: true, hide: false, isolate: false, export: !!imageUrl };
+        const attrs = [];
+        if (item.delay != null && Number(item.delay) > 0) attrs.push({ label: 'delay', value: formatSeconds(item.delay) });
+        if (item.duration != null) attrs.push({ label: 'duration', value: formatSeconds(item.duration) });
+        if (attrs.length) row.attrs = attrs;
       }
     }
 
@@ -1579,15 +2090,24 @@
     addArray('image', json.images, function (img, i) {
       const url = img && img.url ? String(img.url).replace(/^\.\//, '') : (img && img.id != null ? 'image_' + img.id : 'image_' + (i + 1));
       return url;
-    }, function (img) {
+    }, function (img, i) {
       const tpl = img && img.template && typeof img.template === 'object' ? img.template : null;
       const w = tpl ? Number(tpl.width) || 0 : 0;
       const h = tpl ? Number(tpl.height) || 0 : 0;
-      return {
+      const resolved = state.geImageResources[i] || '';
+      const extra = {
         sizeText: w && h ? (w + '×' + h) : '-',
         sortSize: w * h,
-        detail: img
+        detail: img,
+        width: w,
+        height: h
       };
+      if (resolved) {
+        extra.resourceId = resolved;
+        extra.resourceName = geShortName(resolved);
+        extra.capabilities = { locate: false, hide: false, isolate: false, export: true };
+      }
+      return extra;
     });
 
     addArray('texture', json.textures, function (item, i) {
@@ -1632,6 +2152,7 @@
       });
     }
 
+    geBindRuntime();
     enrichImageRows(json, requestId);
     if (state.structVisible) refreshStructure();
   }
@@ -1685,6 +2206,7 @@
   function refreshStructure() {
     updateSortHeaders();
     if (!els.structBody) return;
+    const inspector = createGeInspector();
     let rows = state.structureRows.slice();
     if (state.structFilter) {
       const f = state.structFilter;
@@ -1703,42 +2225,48 @@
       });
     }
     if (!rows.length) {
-      els.structBody.innerHTML = '<div style="padding:16px 10px;color:var(--fg-alt);text-align:center;">' + escapeHtml(t('STRUCT_Empty')) + '</div>';
+      els.structBody.innerHTML = '<div class="s-empty" style="padding:16px 10px;color:var(--fg-alt);text-align:center;">' + escapeHtml(t('STRUCT_Empty')) + '</div>';
+      if (inspector) inspector.setItems([]);
       return;
     }
     let html = '';
     rows.forEach(function (r) {
       const selected = state.selectedRow && state.selectedRow.id === r.id;
       html += '<div class="s-row' + (selected ? ' selected' : '') + '" data-row-id="' + escapeHtml(r.id) + '">'
-        + '<div class="s-name" title="' + escapeHtml(r.name) + '">' + escapeHtml(r.name) + '</div>'
+        + '<div class="s-name" title="' + escapeHtml(r.name) + '"><span class="s-thumb" aria-hidden="true"></span><span class="s-name-text">' + escapeHtml(r.name) + '</span></div>'
         + '<div class="s-type t-' + escapeHtml(r.kind) + '" title="' + escapeHtml(r.typeLabel) + '">' + escapeHtml(r.typeLabel) + '</div>'
         + '<div class="s-num">' + escapeHtml(r.sizeText) + '</div>'
         + '<div class="s-num">' + escapeHtml(formatBytesCompact(r.bytes)) + '</div>'
         + '</div>';
       if (state.expandedDetailId === r.id) {
-        html += '<div class="s-detail"><pre class="s-detail-json">' + escapeHtml(safeJson(r.detail)) + '</pre></div>';
+        html += '<div class="s-detail" data-detail-id="' + escapeHtml(r.id) + '"><pre class="s-detail-json">' + escapeHtml(safeJson(r.detail)) + '</pre></div>';
       }
     });
+    const prevScroll = els.structBody.scrollTop;
     els.structBody.innerHTML = html;
+    els.structBody.scrollTop = prevScroll;
 
-    els.structBody.querySelectorAll('.s-row').forEach(function (el) {
-      const rowId = el.getAttribute('data-row-id');
-      const row = rows.find(function (r) { return r.id === rowId; });
-      if (!row) return;
-      el.addEventListener('click', function (e) {
-        e.stopPropagation();
-        state.selectedRow = row;
-        renderStructureFooter(row);
-        refreshStructure();
+    if (inspector) {
+      inspector.setItems(rows);
+      geUpdateRowClasses();
+    } else {
+      els.structBody.querySelectorAll('.s-row').forEach(function (el) {
+        const rowId = el.getAttribute('data-row-id');
+        const row = rows.find(function (r) { return r.id === rowId; });
+        if (!row) return;
+        el.addEventListener('click', function (e) {
+          e.stopPropagation();
+          state.selectedRow = row;
+          refreshStructure();
+        });
+        el.addEventListener('dblclick', function (e) {
+          e.stopPropagation();
+          state.selectedRow = row;
+          state.expandedDetailId = state.expandedDetailId === row.id ? null : row.id;
+          refreshStructure();
+        });
       });
-      el.addEventListener('dblclick', function (e) {
-        e.stopPropagation();
-        state.selectedRow = row;
-        state.expandedDetailId = state.expandedDetailId === row.id ? null : row.id;
-        renderStructureFooter(row);
-        refreshStructure();
-      });
-    });
+    }
   }
 
   // --- Load / player lifecycle ---
@@ -1757,9 +2285,16 @@
     state.expandedDetailId = null;
     state.structFilter = '';
     state.structSort = { key: null, dir: 0 };
+    geResetVisibilityState();
+    if (state.inspector) {
+      state.inspector.invalidateAll();
+      state.inspector.clearSelection();
+      state.inspector.setTab('layers');
+    }
+    if (state.overlay) state.overlay.setItem(null);
     els.structSearch.value = '';
     renderPerfMeta();
-    renderStructureFooter(null);
+    if (!state.inspector) renderStructureFooter(null);
     showLoading(t('STATUS_Loading'));
     updateControlsEnabled();
     state.speedIndex = 1;
@@ -1861,14 +2396,24 @@
     const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
     if (!canvas || canvas.__galaceanBound) return;
     canvas.__galaceanBound = true;
+    canvas.style.cursor = 'grab';
     canvas.addEventListener('dblclick', resetView);
     canvas.addEventListener('mousedown', function (e) {
-      if (e.button !== 0 || state.zoom <= 1.01) return;
+      if (e.button !== 0) return;
       state.panning = true;
+      state.panMoved = false;
+      state.panDownX = e.clientX;
+      state.panDownY = e.clientY;
       state.panStartX = e.clientX - state.panX;
       state.panStartY = e.clientY - state.panY;
       canvas.style.cursor = 'grabbing';
       e.preventDefault();
+    });
+    canvas.addEventListener('click', function (e) {
+      if (state.panMoved) { state.panMoved = false; return; }
+      if (!state.structVisible || !state.inspector) return;
+      var row = gePickAtClient(e.clientX, e.clientY);
+      if (row) state.inspector.select(row.id, 'canvas');
     });
     canvas.addEventListener('wheel', function (e) {
       if (!e.ctrlKey) return;
@@ -2088,6 +2633,7 @@
   document.addEventListener('mousemove', function (e) {
 
     if (state.panning) {
+      if (Math.abs(e.clientX - state.panDownX) > 3 || Math.abs(e.clientY - state.panDownY) > 3) state.panMoved = true;
       state.panX = e.clientX - state.panStartX;
       state.panY = e.clientY - state.panStartY;
       applyCanvasTransform();
@@ -2098,7 +2644,7 @@
     if (state.panning) {
       state.panning = false;
       const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
-      if (canvas) canvas.style.cursor = '';
+      if (canvas) canvas.style.cursor = 'grab';
     }
   });
 
@@ -2196,7 +2742,51 @@
         muted: state.muted,
         structureRows: state.structureRows.length,
         perfVisible: state.perfVisible,
-        structVisible: state.structVisible
+        structVisible: state.structVisible,
+        resourceCount: state.inspector ? state.inspector.stats().resourceCount : 0,
+        hidden: Object.keys(state.geHidden).length,
+        solo: state.geSolo,
+        runtimeMapped: Object.keys(state.geRuntime).length
+      };
+    },
+    pickAt: function (clientX, clientY) {
+      var row = gePickAtClient(clientX, clientY);
+      return row ? { id: row.id, name: row.name, kind: row.kind } : null;
+    },
+    pickCenter: function () {
+      var view = geCanvasAndCamera();
+      if (!view) return null;
+      var rect = view.canvas.getBoundingClientRect();
+      return window.__galacean.pickAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    },
+    boundsFor: function (rowId) {
+      var row = state.structureRows.find(function (r) { return r.id === rowId; });
+      if (!row) return null;
+      return geItemClientBounds(row);
+    },
+    clearBoundsCache: function () {
+      geClearBoundsCache();
+      return true;
+    },
+    debug: function () {
+      let nodes = [];
+      try { nodes = geRuntimeNodes(); } catch (err) { nodes = []; }
+      const list = nodes.slice(0, 24).map(function (n) {
+        return {
+          name: n && n.name,
+          id: n && n.id,
+          defId: n && n.definition ? n.definition.id : null,
+          hasSetVisible: !!(n && typeof n.setVisible === 'function'),
+          children: geChildrenOf(n).length
+        };
+      });
+      return {
+        hasComposition: !!state.composition,
+        sceneRootKeys: state.composition && state.composition.sceneRoot ? Object.keys(state.composition.sceneRoot).slice(0, 30) : [],
+        nodeCount: nodes.length,
+        runtimeMapped: Object.keys(state.geRuntime).length,
+        mappedIds: Object.keys(state.geRuntime),
+        nodes: list
       };
     }
   };

@@ -34,7 +34,7 @@
 ## 功能特性
 
 - **一个插件覆盖四种格式**：PAG（libpag WASM）、SVGA 1.x/2.x、Alpha Video（VAP/YYEVA 元数据或多帧探测 + WebGL 合成）、Galacean Effects（场景 JSON 或导出 Web ZIP，内嵌 `@galacean/effects` 2.11.2）
-- **共享核心 + 独立格式模块**：公共 WPF/WebView2 外壳与交互由 `MotionViewer.Core/Shared` 统一维护，格式识别与播放适配留在各独立插件；总工作区构建时自动同步核心并读取最新格式模块，无需在聚合版重复实现
+- **共享核心 + 独立格式模块**：公共 WPF/WebView2 外壳与交互由 `quicklook-plugin-ship` Skill 的共享核心（`core/Shared`）统一维护，格式识别与播放适配留在各独立插件；总工作区构建时自动同步核心与四个格式模块快照，无需在聚合版重复实现
 - **格式接管菜单**：优先级 101，可在工具栏菜单逐项开关格式；关闭后 QuickLook 继续匹配其他插件，包括四个独立版
 - **公共播放器控制**：播放/暂停、逐帧、时间轴跳转、音量/静音、循环、自动隐藏控制栏，以及各格式专属选项
 - **画布与背景**：`Ctrl` + 滚轮缩放、拖动平移、双击复位；背景按钮短按循环切换，长按约 450ms 或右键打开完整色板
@@ -129,9 +129,9 @@ powershell -ExecutionPolicy Bypass -File Scripts/build.ps1 -SkipVersion
 
 MotionViewer 是四格式聚合预览插件：`Plugin.cs` 只维护四格式路由（Priority 101）、逐项接管开关和 `MotionViewer.formats` 配置，不重复实现各格式的判定与播放逻辑。
 
-- 共享核心 `MotionViewer.Core/Shared`：统一维护 WPF 外壳、WebView2 生命周期、消息桥接、导出、界面语言、公共播放控件、背景交互、性能采样和通用 Web 布局/交互。
+- 共享核心源码 `quicklook-plugin-ship/core/Shared`（维护在 Skill 内）：统一维护 WPF 外壳、WebView2 生命周期、消息桥接、导出、界面语言、公共播放控件、背景交互、性能采样和通用 Web 布局/交互。
 - 格式模块 `pagviewer/`、`SvgaViewer/`、`alphavideoviewer/`、`galaceaneffectsviewer/`：各自维护本格式的 `CanHandle` 判定、播放适配器、专属界面和引擎运行库；独立插件与聚合版共用同一份格式模块声明（`MotionModule.targets`）。
-- 总工作区构建：`scripts/build-motion.ps1` 会先运行 `sync-motion-core.py --apply`，把共享核心同步为四个独立插件的 `MotionCore/` 快照（带 `manifest.json` 校验），然后直接用四个格式模块的最新源码构建 MotionViewer。共享核心修复或任一格式模块更新后，总预览插件在下一次构建时会自动更新并进入聚合版，无需在聚合版再复制一份实现。
+- 总工作区构建：`scripts/build-motion.ps1` 会先运行 `sync-motion-core.py --apply`，把共享核心同步为四个独立插件的 `MotionCore/` 快照（带 `manifest.json` 校验），再运行 `sync-motion-modules.py --apply` 将共享核心和四个格式模块同步到本仓库的聚合快照后构建 MotionViewer。共享核心修复或任一格式模块更新后，总预览插件在下一次构建时会自动更新并进入聚合版，无需在聚合版再复制一份实现。
 - 发布边界：本仓库内的 `MotionViewer.Core/Shared` 与四个格式目录是从总工作区同步的发布快照，请不要直接手改；独立插件仍保留各自 Priority 和独立安装包，分别发布。
 
 ## 反馈

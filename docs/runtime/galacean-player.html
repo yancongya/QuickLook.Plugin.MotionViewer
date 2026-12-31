@@ -1861,9 +1861,10 @@
     const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
     if (!canvas || canvas.__galaceanBound) return;
     canvas.__galaceanBound = true;
+    canvas.style.cursor = 'grab';
     canvas.addEventListener('dblclick', resetView);
     canvas.addEventListener('mousedown', function (e) {
-      if (e.button !== 0 || state.zoom <= 1.01) return;
+      if (e.button !== 0) return;
       state.panning = true;
       state.panStartX = e.clientX - state.panX;
       state.panStartY = e.clientY - state.panY;
@@ -2099,7 +2100,7 @@
     if (state.panning) {
       state.panning = false;
       const canvas = (state.player && state.player.canvas) || els.stage.querySelector('canvas');
-      if (canvas) canvas.style.cursor = '';
+      if (canvas) canvas.style.cursor = 'grab';
     }
   });
 

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$ScreenshotDir)
+﻿param([Parameter(Mandatory=$true)][string]$ScreenshotDir)
 $root=(Resolve-Path "$PSScriptRoot\..").Path
 $positive=@('pagviewer\Samples\PAG_LOGO.pag','SvgaViewer\Samples\rose.svga',
     'alphavideoviewer\Samples\vap_demo.mp4','galaceaneffectsviewer\Samples\find-flower\flower.json',

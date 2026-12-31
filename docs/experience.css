@@ -211,3 +211,9 @@ section:not(.hero){padding-block:104px}.heading{text-align:center}small{font-siz
 
 @media(min-width:901px){nav .menu-download{display:none}}
 @media(max-width:500px){.bar .guide-preview{display:none}.bar .guide-download{display:inline-flex;margin-left:auto}}
+
+.bar .github-link{display:grid;place-items:center;flex:none;width:40px;height:40px;margin-inline:-7px;color:#24292f;border-radius:10px;transition:color .18s,background .18s}
+.bar .github-link svg{display:block;width:24px;height:24px;fill:currentColor;stroke:none}
+.bar .github-link:is(:hover,:focus-visible){color:#0864eb;background:#eaf3ff}
+@media(max-width:1000px){.bar{gap:12px}}
+@media(max-width:450px){.bar{gap:8px}.bar .github-link{margin-inline:-5px}.bar .github-link svg{width:20px;height:20px}}

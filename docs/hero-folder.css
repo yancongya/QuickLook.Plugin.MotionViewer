@@ -50,6 +50,10 @@
 #picker .files button.picked .file:after{content:"";position:absolute;inset:0;z-index:2;mask:url(assets/paper.svg) center/contain no-repeat;background:linear-gradient(160deg,#0a6bf022,#0a6bf000 62%)}
 #picker .files button.picked{z-index:3}
 
+/* The card that is being carried to the space bar follows the pointer. */
+.mv-ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:0}
+.mv-ghost .file{transform:rotate(-7deg);filter:drop-shadow(0 20px 22px #1d4ea855)}
+
 @media(max-height:800px){
  #picker .keyface{height:42px;width:178px;font-size:18px}
  #picker .hint{margin:0}
@@ -82,3 +86,13 @@
 @media(forced-colors:active){
  #picker .files button:focus-visible small{outline:2px solid Highlight}
 }
+/* The picker stays reachable above both stops, including after following a deep link. */
+.awaiting-preview .down,.awaiting-preview main>section,.awaiting-preview footer{display:none}
+#journey.unlocked::after{content:"";display:block;height:calc(2 * var(--step))}
+#journey.unlocked .hero{position:sticky;top:var(--header);height:calc(100dvh - var(--header));min-height:0}
+#journey.unlocked #picker{max-height:100%;overflow-y:auto;overflow-x:hidden}
+#journey #preview{max-height:calc(100dvh - var(--header) - 6px);overflow-y:auto;overscroll-behavior-y:auto;scrollbar-width:thin}
+#gateMessage{color:#075bd4;font-size:15px;line-height:1.6;margin:0 0 14px;font-weight:600}
+#picker:has(#gateMessage:not([hidden])) #summary{display:none}
+#picker:has(#gateMessage:not([hidden])) #gateMessage{margin-top:20px}
+@media(max-height:680px){#journey.unlocked #picker{padding-top:18px}}

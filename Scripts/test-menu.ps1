@@ -1,9 +1,19 @@
-param([string]$Bin="$PSScriptRoot\..\bin\Release",[switch]$Standalone)
+﻿param([string]$Bin="$PSScriptRoot\..\bin\Release",[switch]$Standalone,[string]$ModuleRoot="$PSScriptRoot\..")
 $ErrorActionPreference='Stop'
-$root=(Resolve-Path "$PSScriptRoot\..").Path
+$root=(Resolve-Path -LiteralPath $ModuleRoot).Path
 $env:MOTIONVIEWER_SETTINGS_ROOT=Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms
-if($Standalone){ $Bin="$root\pagviewer\bin\Release" }
+# A standalone checkout keeps short module names inside the bundle.
+$modules = @{
+    pagviewer='QuickLook.Plugin.PagViewer'
+    SvgaViewer='QuickLook.Plugin.SvgaViewer'
+    alphavideoviewer='QuickLook.Plugin.AlphaVideoViewer'
+    galaceaneffectsviewer='QuickLook.Plugin.GalaceanEffectsViewer'
+}
+if(!(Test-Path "$root\QuickLook.Plugin.PagViewer")) {
+    foreach($key in @($modules.Keys)){ $modules[$key]=$key }
+}
+if($Standalone){ $Bin="$root\$($modules.pagviewer)\bin\Release" }
 foreach($dll in 'QuickLook.Common','Microsoft.Web.WebView2.Core','Microsoft.Web.WebView2.Wpf'){
     $asm=[Reflection.Assembly]::LoadFrom("$Bin\$dll.dll")
 }
@@ -36,9 +46,10 @@ $cases=[ordered]@{
     'Galacean Effects'='galaceaneffectsviewer\Samples\find-flower\flower.json'
 }
 foreach($key in $cases.Keys){
-    $path=Join-Path $root $cases[$key]
+    $short,$relative=$cases[$key].Split('\',2)
+    $repo=$modules[$short]
+    $path=Join-Path "$root\$repo" $relative
     if($Standalone){
-        $repo=$cases[$key].Split('\')[0]
         $plugin=Import-Viewer "$root\$repo\bin\Release"
     }
     $v=New-Object "$plugin.Plugin"
@@ -176,7 +187,7 @@ foreach($key in $cases.Keys){
         Write-Host "PASS $key $plugin / palette / metadata / drag / timeline / audio / applicable zoom, resize and shortcuts"
     } finally { $win.Close(); $v.Cleanup() }
 }
-if(!$v.CanHandle("$root\galaceaneffectsviewer\Samples\find-flower.zip")){throw 'ZIP scene missed'}
+if(!$v.CanHandle("$root\$($modules.galaceaneffectsviewer)\Samples\find-flower.zip")){throw 'ZIP scene missed'}
 foreach($ext in 'pag','svga','json','zip','mp4','txt'){
     $file="$env:MOTIONVIEWER_SETTINGS_ROOT\ordinary.$ext"
     [IO.File]::WriteAllText($file,'{"ordinary":true}')
