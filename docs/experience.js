@@ -48,7 +48,7 @@ function pin(state){
 function promptPick(target){
  requested=target;
  const note=$('gateMessage');
- const labels={routing:t('格式接管','Formats'),more:t('其他插件','Plugins'),download:t('下载与安装','Download'),faq:t('常见问题','FAQ')};
+ const labels={routing:t('格式接管','Formats'),docs:t('使用文档','Documentation'),about:t('关于','About'),faq:t('常见问题','FAQ'),download:t('获取','Download')};
  note.textContent=selected<0?t('先选择一个文件，再按空格或点击预览','Select a file, then press Space or tap Preview'):t('按空格或点击预览继续','Press Space or tap Preview to continue');
  if(labels[target])note.textContent+=' · '+labels[target];
  note.hidden=false;
@@ -191,7 +191,7 @@ const samples=all('.files button');
 // which is always the first entry of the selection.
 let selected=-1,hovered=-1,selection=new Set();
 // Marquee state. The dock reads it, so it has to exist before the dock runs.
-let holdTimer=0,marqueeLive=false,liveHits=new Set();
+let marqueeLive=false,liveHits=new Set();
 function updateDock(){
  const current=hovered<0?selected:hovered;
  if(selected>=0)$('gateMessage').hidden=true;
@@ -204,7 +204,7 @@ function updateDock(){
    el.classList.toggle('near',current>=0&&Math.abs(i-current)===1);
    el.style.setProperty('--side',Math.sign(i-current));
  });
- $('summary').textContent=current<0?(en?'Pick a file and press Space · hold and drag to select several':'选择一个文件，按空格预览 · 长按拖拽可框选多个'):summaries[current][+en];
+ $('summary').textContent=current<0?(en?'Pick a file and press Space · drag to select several':'选择一个文件，按空格预览 · 拖动即可框选多个'):summaries[current][+en];
  if(marqueeLive){
   // While the rectangle is being drawn it owns the dock: the count follows
   // the sweep, and the file that will play is only decided on release.
@@ -221,18 +221,10 @@ function updateDock(){
  }
 }
 // --- Gestures on the folder --------------------------------------------------
-// A press on the folder can turn into two different things. Wait for a
-// moment and it becomes a marquee: a rectangle sweeps across the cards and
-// picks every one it touches, the first of them plays. Move away straight
-// away and it becomes a file drag: the card travels with the pointer and
-// can be dropped on the space bar.
-//
-// The browser cannot be left to handle the second half of that. Its own
-// drag and drop claims a press after four pixels of movement, which happens
-// long before a hand settles on a card, and from that moment the page stops
-// hearing about the pointer at all. So the folder keeps the gesture and
-// hands out both behaviours by hand.
-const HOLD_MS=300,DRAG_SLOP=14;
+// A drag anywhere on the hero draws a marquee: a rectangle sweeps across the
+// cards and picks every one it touches, the first of them plays. A plain tap
+// still picks one file, and the hero controls keep their own clicks.
+const DRAG_SLOP=4;
 const filesBox=all('.files')[0];
 const marquee=document.createElement('div');
 marquee.className='marquee';
@@ -253,14 +245,16 @@ function marqueeRect(p){
 // touch, where a sideways sweep draws a very thin band.
 function pickUnder(rect){
  const picked=[];
+ // Generous hit margin: a sweep only has to graze the paper to take it.
+ const pad=12,rx=rect.x-pad,ry=rect.y-pad,rw=rect.w+pad*2,rh=rect.h+pad*2;
  samples.forEach((el,i)=>{
   // The paper card is what the eye sees, and it is tilted: measure that.
   const r=(el.querySelector('.file')||el).getBoundingClientRect();
   const cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const inside=cx>=rect.x-4&&cx<=rect.x+rect.w+4&&cy>=rect.y-4&&cy<=rect.y+rect.h+4;
-  const ox=Math.min(rect.x+rect.w,r.right)-Math.max(rect.x,r.left);
-  const oy=Math.min(rect.y+rect.h,r.bottom)-Math.max(rect.y,r.top);
-  const overlap=ox>0&&oy>0&&ox*oy>r.width*r.height*0.35;
+  const inside=cx>=rx&&cx<=rx+rw&&cy>=ry&&cy<=ry+rh;
+  const ox=Math.min(rx+rw,r.right)-Math.max(rx,r.left);
+  const oy=Math.min(ry+rh,r.bottom)-Math.max(ry,r.top);
+  const overlap=ox>4&&oy>4&&ox*oy>r.width*r.height*0.12;
   if(inside||overlap)picked.push(i);
  });
  return picked;
@@ -276,16 +270,16 @@ function paintMarquee(){
  marquee.querySelector('.count').textContent=hit.length?String(hit.length):'';
  updateDock();
 }
-function armMarquee(){
- holdTimer=0;
+function startMarquee(){
  if(!press||press.mode!=='pending')return;
  press.mode='marquee';
  marqueeLive=true;
  hovered=-1;
- // Keep the rectangle tracking even when the pointer leaves the folder.
+ // Keep the rectangle tracking even when the pointer leaves the hero.
  try{filesBox.setPointerCapture(press.pointerId)}catch(_){}
  finishIntro();
  filesBox.classList.add('picking');
+ gestureArea.classList.add('picking');
  marquee.classList.add('on');
  window.mvCursor?.precise(true);
  paintMarquee();
@@ -295,6 +289,7 @@ function endMarquee(p){
  marquee.classList.remove('on');
  marquee.querySelector('.count').textContent='';
  filesBox.classList.remove('picking');
+ gestureArea.classList.remove('picking');
  liveHits=new Set();
  window.mvCursor?.precise(false);
  const rect=marqueeRect(p);
@@ -321,97 +316,44 @@ function endMarquee(p){
  }
  updateDock();
 }
-// The card follows the pointer while it is being carried, so the drop on
-// the space bar is visible rather than a surprise.
-function startGhost(){
- const card=samples[press.index];
- if(!card)return;
- const ghost=document.createElement('div');
- ghost.className='mv-ghost';
- ghost.style.width=card.getBoundingClientRect().width+'px';
- const paper=card.querySelector('.file');
- if(paper)ghost.appendChild(paper.cloneNode(true));
- // The accent colour lives on the card, the paper keeps it in its label.
- ghost.style.setProperty('--accent',card.style.getPropertyValue('--accent'));
- document.body.appendChild(ghost);
- press.ghost=ghost;
- // Keep the gesture even when the card travels over the preview frame.
- try{filesBox.setPointerCapture(press.pointerId)}catch(_){}
- moveGhost();
-}
-// The landing spot is whatever the pointer really hits. The preview window
-// is laid out over the hero but stays invisible, so a rectangle test would
-// happily read that hidden area as a target and launch the preview by
-// accident.
-function dropTargetAt(x,y){
- const el=document.elementFromPoint(x,y);
- if(!el)return null;
- if(el.closest('#space'))return 'space';
- if(el.closest('#screen'))return 'screen';
- return null;
-}
-function moveGhost(){
- if(!press||!press.ghost)return;
- const g=press.ghost;
- g.style.transform='translate('+press.mx+'px,'+press.my+'px) translate(-50%,-50%) rotate(-7deg)';
- const over=dropTargetAt(press.mx,press.my);
- if(over!==press.over){
-  press.over=over;
-  $('space').classList.toggle('pressed',over==='space');
- }
-}
-function endDrag(p){
- if(p.ghost)p.ghost.remove();
- $('space').classList.remove('pressed');
- if(p.over&&p.index>=0){
-  // Dropping on the space bar opens the preview, the same as a drop on the
-  // preview window itself.
-  choose(p.index);
-  launch();
- }
-}
-filesBox.addEventListener('pointerdown',e=>{
+// The whole hero is a selection surface, but its own controls keep working.
+const gestureArea=document.querySelector('.hero');
+gestureArea.addEventListener('pointerdown',e=>{
  if(e.button!==0||mode!=='pick')return;
  const card=e.target.closest?e.target.closest('.files button'):null;
+ const control=e.target.closest?e.target.closest('a,button,input,select,textarea,summary,label'):null;
+ if(control&&!card)return;
  pressConsumed=false;
  press={mode:'pending',index:card?samples.indexOf(card):-1,pointerId:e.pointerId,
-  x:e.clientX,y:e.clientY,mx:e.clientX,my:e.clientY,ghost:null,over:null};
- clearTimeout(holdTimer);
- holdTimer=setTimeout(armMarquee,HOLD_MS);
+  x:e.clientX,y:e.clientY,mx:e.clientX,my:e.clientY};
 });
-// The pointer is watched on the window, not on the folder: a press that
-// ends outside the folder still has to be resolved.
+// The pointer is watched on the window, not on the hero: a drag that ends
+// outside the hero still has to be resolved.
 window.addEventListener('pointermove',e=>{
  if(!press)return;
  press.mx=e.clientX;press.my=e.clientY;
  if(press.mode==='marquee'){paintMarquee();return;}
- if(press.mode==='drag'){moveGhost();return;}
- // A press that travels straight away is a file drag, not a marquee.
- if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>DRAG_SLOP){
-  clearTimeout(holdTimer);holdTimer=0;
-  // On a touch screen a swipe belongs to the page, not to the file. Dragging
-  // would take the pointer and stop the page from scrolling.
-  if(e.pointerType==='touch'){press.mode='scroll';return;}
-  press.mode='drag';
-  startGhost();
+ if(press.mode!=='pending')return;
+ const dx=e.clientX-press.x,dy=e.clientY-press.y;
+ // A vertical touch swipe belongs to the page, not to the marquee.
+ if(e.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx)*1.4&&Math.abs(dy)>DRAG_SLOP){
+  press.mode='scroll';
+  return;
  }
+ if(Math.hypot(dx,dy)>DRAG_SLOP)startMarquee();
 });
 window.addEventListener('pointerup',()=>{
  if(!press)return;
  const p=press;
  press=null;
- clearTimeout(holdTimer);holdTimer=0;
  // Hand the capture back explicitly. It is released implicitly on pointerup
- // anyway, and a stale capture keeps the folder from tracking the pointer.
+ // anyway, and a stale capture keeps the page from tracking the pointer.
  try{if(filesBox.hasPointerCapture&&filesBox.hasPointerCapture(p.pointerId))filesBox.releasePointerCapture(p.pointerId);}catch(_){}
  if(p.mode==='marquee'){
   pressConsumed=true;
   endMarquee(p);
- }else if(p.mode==='drag'){
-  pressConsumed=true;
-  endDrag(p);
- }else if(p.index<0){
-  // A tap on the empty folder lets the selection go.
+ }else if(p.mode==='pending'&&p.index<0){
+  // A tap on the empty hero lets the selection go.
   selection.clear();
   selected=-1;
   updateDock();
@@ -421,13 +363,11 @@ function abortPress(){
  if(!press)return;
  const p=press;
  press=null;
- clearTimeout(holdTimer);holdTimer=0;
  try{if(filesBox.hasPointerCapture&&filesBox.hasPointerCapture(p.pointerId))filesBox.releasePointerCapture(p.pointerId);}catch(_){}
- if(p.ghost)p.ghost.remove();
- $('space').classList.remove('pressed');
  marqueeLive=false;
  marquee.classList.remove('on');
  filesBox.classList.remove('picking');
+ gestureArea.classList.remove('picking');
  liveHits=new Set();
  window.mvCursor?.precise(false);
  updateDock();
@@ -614,7 +554,7 @@ function route(on,align=true){
  if(button&&inside('formatMenu').hidden===on)button.click();
  if(on)renderRoutes();
 }
-const anchors=['top','preview','routing','more','faq','download','install-steps'];
+const anchors=['top','preview','routing','docs','about','faq','download'];
 function jump(target){
  if(!anchors.includes(target))return;
  if(target==='top'){close();scroll();return}
@@ -816,10 +756,16 @@ function tourWheel(event){
 }
 $('preview').addEventListener('wheel',tourWheel,{passive:false});
 function scroll(){
- const anchor=$('download').getBoundingClientRect().top<innerHeight*.5&&unlocked?'download':
-   $('more').getBoundingClientRect().top<innerHeight*.5&&unlocked?'more':mode==='pick'?'top':mode==='manage'?'routing':'preview';
- all('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+anchor));
- if(unlocked && location.hash!=='#'+anchor)history.replaceState(null,'','#'+anchor);
+ let anchor=mode==='pick'?'top':mode==='manage'?'routing':'preview';
+ if(unlocked){
+   for(const id of ['download','faq','about','docs']){
+     const el=$(id);
+     if(el && el.getBoundingClientRect().top<innerHeight*.5){anchor=id;break}
+   }
+ }
+ const navAnchor=anchor==='faq'?'about':anchor;
+ all('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+navAnchor));
+ if(unlocked && location.hash!=='#'+navAnchor)history.replaceState(null,'','#'+navAnchor);
 }
 function followJourney(){
  if(!unlocked)return;
@@ -838,18 +784,53 @@ function translate(){
   node.dataset.zh??=node.innerHTML;
   node.innerHTML=en?node.dataset.en:node.dataset.zh;
  });
- $('rail').replaceChildren();
- [...formats.map((f,i)=>[f[6],['pag-official.png','svga.png','alpha.png','galacean.png'][i]]),['PluginManager','manager-logo.svg']].forEach(([name,icon])=>{
-  const a=document.createElement('a');
-  a.href='https://yancongya.github.io/QuickLook.Plugin.'+name+'/';
-  a.target='_blank';
-  a.rel='noopener noreferrer';
-  a.innerHTML='<img alt="" src="assets/'+icon+'">'+name+' ↗';
-  $('rail').append(a);
- });
+ const rail=$('rail');
+ if(rail){
+  rail.replaceChildren();
+  [
+   ['SvgaViewer','SvgaViewer','family-svga.png','SVGA 1.x / 2.x 动画','SVGA 1.x / 2.x animation'],
+   ['PagViewer','PagViewer','family-pag.png','PAG 动效预览','PAG animation preview'],
+   ['AlphaVideoViewer','AlphaVideoViewer','family-alpha.png','透明视频与遮罩合成','Alpha video compositing'],
+   ['GalaceanEffectsViewer','Galacean Effects','family-ge.png','Galacean Effects 场景预览','Galacean Effects scene preview'],
+   ['PluginManager','PluginManager','family-manager.svg','插件安装、更新与管理','Install and manage plugins']
+  ].forEach(([repo,name,icon,zh,enText])=>{
+   const a=document.createElement('a');
+   a.href='https://yancongya.github.io/QuickLook.Plugin.'+repo+'/';
+   a.target='_blank';
+   a.rel='noopener noreferrer';
+   a.innerHTML='<img alt="" src="assets/'+icon+'"><b>'+name+' ↗</b><span>'+(en?enText:zh)+'</span>';
+   rail.append(a);
+  });
+ }
  setup();renderRoutes();
 }
 $('lang').onclick=()=>{en=!en;localStorage.mvLanguage=en?'en':'zh';translate();if(frame){unmount();mount()}};
+
+function initDocTabs(){
+ document.querySelectorAll('.documentation .docs-tabs').forEach(group=>{
+  const tabs=[...group.querySelectorAll('[role="tab"]')];
+  const open=tab=>{
+   tabs.forEach(item=>{
+    const selected=item===tab;
+    item.setAttribute('aria-selected',selected?'true':'false');
+    item.tabIndex=selected?0:-1;
+    const panel=document.getElementById(item.getAttribute('aria-controls'));
+    if(panel)panel.hidden=!selected;
+   });
+  };
+  tabs.forEach((tab,index)=>{
+   tab.addEventListener('click',()=>open(tab));
+   tab.addEventListener('keydown',event=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
+    tabs[next].focus();open(tabs[next]);
+   });
+  });
+  open(tabs.find(tab=>tab.getAttribute('aria-selected')==='true')||tabs[0]);
+ });
+}
+initDocTabs();
 translate();
 history.scrollRestoration='manual';
 pin('pick');

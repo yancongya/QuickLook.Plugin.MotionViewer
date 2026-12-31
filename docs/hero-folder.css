@@ -1,6 +1,10 @@
 .hero:not(.playing){background:radial-gradient(ellipse 54% 52% at 50% 48%,#fff 15%,#eef7ff77 75%,transparent),linear-gradient(160deg,#fff,#dceeff 58%,#fafcff)}
 .hero .sky{inset:22% -5% 9%;opacity:.48;mask-image:radial-gradient(ellipse,#000 32%,transparent 72%)}
 #picker{display:flex;flex-direction:column;align-items:center;padding:0 0 20px;text-align:center}
+.intro a{color:#0863e9;font-weight:650;transition:color .18s}
+.intro a:hover{color:#0048b8;text-decoration:underline;text-underline-offset:3px}
+.hero{touch-action:pan-y}
+.hero,#picker{user-select:none;-webkit-user-select:none}
 #picker h1{padding:0;font-size:clamp(44px,min(5.3vw,7.1svh),84px);letter-spacing:-.055em;margin:1.4svh 0 1svh;line-height:1.15}
 #picker .heroText p{margin:auto;font-size:clamp(15px,1.18vw,20px);line-height:1.65;color:#47617f}
 #picker .hint{margin:0;gap:16px}
@@ -32,10 +36,11 @@
 #picker .files button.raised .file{transform:translateY(-26%) scale(1.19);filter:drop-shadow(0 2cqw 2cqw #0962e849)}
 #picker .files button[aria-pressed=true] .file{filter:drop-shadow(1.6px 0 #1675ff) drop-shadow(-1.6px 0 #1675ff) drop-shadow(0 -1.6px #1675ff) drop-shadow(0 1.3cqw 1cqw #0869ee44)}
 #picker #summary{width:94%;max-width:none;margin:clamp(15px,2.4svh,30px) auto clamp(16px,2.2svh,30px);font-size:15px;min-height:24px}
-/* Marquee selection. Long press, then drag: a dashed rectangle sweeps the
-   folder and picks every file card it touches. */
+/* Marquee selection. Drag anywhere on the hero: a dashed rectangle sweeps
+   the folder and picks every file card it touches. */
 #picker .files{user-select:none;-webkit-user-select:none}
 #picker .files button{touch-action:pan-y;-webkit-touch-callout:none}
+.hero.picking{cursor:crosshair}
 #picker .files.picking{cursor:crosshair}
 #picker .files.picking .file{cursor:crosshair}
 /* While the rectangle is being drawn the cards keep their size: a card that
@@ -49,10 +54,6 @@
 #picker .files button.picked .file{filter:drop-shadow(0 0 1.4px #0a6bf0) drop-shadow(0 0 1.4px #0a6bf0) drop-shadow(0 1cqw 1cqw #0a6bf033)}
 #picker .files button.picked .file:after{content:"";position:absolute;inset:0;z-index:2;mask:url(assets/paper.svg) center/contain no-repeat;background:linear-gradient(160deg,#0a6bf022,#0a6bf000 62%)}
 #picker .files button.picked{z-index:3}
-
-/* The card that is being carried to the space bar follows the pointer. */
-.mv-ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:0}
-.mv-ghost .file{transform:rotate(-7deg);filter:drop-shadow(0 20px 22px #1d4ea855)}
 
 @media(max-height:800px){
  #picker .keyface{height:42px;width:178px;font-size:18px}
