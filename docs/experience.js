@@ -856,7 +856,11 @@ if(location.hash && location.hash!=='#top'){
 // reuses cached bytes instead of downloading multi-MB files again.
 (function warmSamples(){
  const list=['samples/vap_demo.mp4','samples/rose.svga','samples/PAG_LOGO.pag'];
- const run=()=>{for(const url of list)fetch(url).then(r=>r.blob()).catch(()=>{})};
- if(document.readyState==='complete')setTimeout(run,1200);
- else addEventListener('load',()=>setTimeout(run,1200),{once:true});
+ // Skip eager background media downloads on phones or Save-Data; samples load on demand when preview opens.
+ const saveData=!!(navigator.connection&&navigator.connection.saveData);
+ if(saveData||matchMedia('(pointer: coarse)').matches||innerWidth<=760)return;
+ const run=()=>{for(const url of list)fetch(url,{cache:'force-cache'}).then(r=>r.blob()).catch(()=>{})};
+ const idle=()=>{'requestIdleCallback' in window?requestIdleCallback(run,{timeout:4000}):setTimeout(run,3500)};
+ if(document.readyState==='complete')setTimeout(idle,2500);
+ else addEventListener('load',()=>setTimeout(idle,2500),{once:true});
 })();
