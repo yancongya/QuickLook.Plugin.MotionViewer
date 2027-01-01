@@ -852,3 +852,11 @@ if(location.hash && location.hash!=='#top'){
  jump(target);
 }
 })();
+// Warm sample media into the HTTP cache after initial load so switching formats
+// reuses cached bytes instead of downloading multi-MB files again.
+(function warmSamples(){
+ const list=['samples/vap_demo.mp4','samples/rose.svga','samples/PAG_LOGO.pag'];
+ const run=()=>{for(const url of list)fetch(url).then(r=>r.blob()).catch(()=>{})};
+ if(document.readyState==='complete')setTimeout(run,1200);
+ else addEventListener('load',()=>setTimeout(run,1200),{once:true});
+})();
